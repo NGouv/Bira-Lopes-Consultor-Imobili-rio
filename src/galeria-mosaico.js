@@ -15,7 +15,7 @@ function criar(tag, classe = "", texto) {
   return el;
 }
 
-export function montarGaleria(fotos, titulo) {
+export function montarGaleria(fotos, titulo, localizacao = "") {
   const secao = criar("section", "galeria");
   secao.setAttribute("aria-label", "Galeria de fotos do imóvel");
 
@@ -36,7 +36,7 @@ export function montarGaleria(fotos, titulo) {
     botao.setAttribute("aria-label", `Abrir foto ${i + 1} de ${total}`);
     const img = criar("img");
     img.src = foto.url;
-    img.alt = `${titulo} — foto ${i + 1}`;
+    img.alt = `Foto ${i + 1} do imóvel ${titulo}${localizacao ? `, em ${localizacao}` : ""}`;
     img.loading = i === 0 ? "eager" : "lazy";
     botao.append(img);
     botao.addEventListener("click", () => abrir(i, botao));
@@ -95,7 +95,7 @@ export function montarGaleria(fotos, titulo) {
   function mostrar(i) {
     atual = (i + total) % total;
     imagem.src = fotos[atual].url;
-    imagem.alt = `${titulo} — foto ${atual + 1}`;
+    imagem.alt = `Foto ${atual + 1} do imóvel ${titulo}${localizacao ? `, em ${localizacao}` : ""}`;
     contador.textContent = `${atual + 1} / ${total}`;
     miniaturas.querySelectorAll(".galeria-tela-mini").forEach((m, n) => {
       const ativa = n === atual;

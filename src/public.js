@@ -9,6 +9,7 @@ import {
 } from "./services/validation.js";
 
 const WHATSAPP_PHONE = "559888659130";
+const SITE_ORIGIN = "https://bira-lopes-consultor.vercel.app";
 const PAGE_SIZE = 9;
 const propertyTrack = document.querySelector("#property-track");
 const detailContent = document.querySelector("#property-detail-content");
@@ -30,6 +31,72 @@ function node(tag, className, value) {
 
 function locationLabel(property) {
   return [property.bairro, property.cidade, property.estado].filter(Boolean).join(", ");
+}
+
+function updateMetaContent(selector, attribute, key, content) {
+  let meta = document.head.querySelector(selector);
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.setAttribute(attribute, key);
+    document.head.append(meta);
+  }
+  meta.content = content;
+}
+
+function updatePropertyMetadata(property, requestedSlug) {
+  const slug = property.slug || requestedSlug;
+  const canonicalUrl = new URL("/imovel.html", SITE_ORIGIN);
+  canonicalUrl.searchParams.set("slug", slug);
+  const canonical = document.head.querySelector('link[rel="canonical"]') ||
+    document.head.appendChild(document.createElement("link"));
+  canonical.rel = "canonical";
+  canonical.href = canonicalUrl.href;
+
+  const title = `${property.titulo} | Bira Lopes`;
+  const description =
+    property.descricao_seo ||
+    `${property.titulo} em ${locationLabel(property) || "São Luís, MA"}. Conheça mais com Bira Lopes.`;
+  const metaDescription = description.replace(/\s+/g, " ").trim().slice(0, 157).trimEnd();
+  const boundedDescription =
+    metaDescription.length < description.trim().length
+      ? `${metaDescription}...`
+      : metaDescription;
+
+  document.title = title;
+  updateMetaContent('meta[name="description"]', "name", "description", boundedDescription);
+  updateMetaContent('meta[property="og:title"]', "property", "og:title", title);
+  updateMetaContent('meta[property="og:description"]', "property", "og:description", boundedDescription);
+  updateMetaContent('meta[property="og:url"]', "property", "og:url", canonicalUrl.href);
+  updateMetaContent('meta[name="twitter:title"]', "name", "twitter:title", title);
+  updateMetaContent('meta[name="twitter:description"]', "name", "twitter:description", boundedDescription);
+
+  const residence = {
+    "@type": "Residence",
+    name: property.titulo,
+  };
+  if (property.cidade || property.estado) {
+    residence.address = {
+      "@type": "PostalAddress",
+      ...(property.cidade ? { addressLocality: property.cidade } : {}),
+      ...(property.estado ? { addressRegion: property.estado } : {}),
+    };
+  }
+  const listing = {
+    "@context": "https://schema.org",
+    "@type": "RealEstateListing",
+    name: property.titulo,
+    description: boundedDescription,
+    url: canonicalUrl.href,
+    mainEntity: residence,
+  };
+  let structuredData = document.querySelector("#property-structured-data");
+  if (!structuredData) {
+    structuredData = document.createElement("script");
+    structuredData.id = "property-structured-data";
+    structuredData.type = "application/ld+json";
+    document.head.append(structuredData);
+  }
+  structuredData.textContent = JSON.stringify(listing);
 }
 
 function formatPrice(value, purpose) {
@@ -111,7 +178,10 @@ function propertyCard(property, coverUrl) {
   if (coverUrl) {
     const image = node("img", "property-photo");
     image.src = coverUrl;
-    image.alt = property.titulo;
+    const location = locationLabel(property);
+    image.alt = location
+      ? `Imóvel ${property.titulo}, em ${location}`
+      : `Imóvel ${property.titulo}`;
     image.loading = "lazy";
     image.decoding = "async";
     photoWrap.append(image);
@@ -267,6 +337,8 @@ async function showPropertyDetail() {
       return;
     }
 
+    updatePropertyMetadata(activeProperty, slug);
+
     const paths = (activeProperty.empreendimento_imagens ?? [])
       .sort((a, b) => a.ordem - b.ordem)
       .map((image) => image.storage_path);
@@ -276,14 +348,6 @@ async function showPropertyDetail() {
       .sort((a, b) => a.ordem - b.ordem)
       .map((image) => ({ ...image, url: signedByPath.get(image.storage_path) }));
     activeProperty.gallery = galleryImages;
-
-    document.title = `${activeProperty.titulo} | Bira Lopes`;
-    const description = document.querySelector('meta[name="description"]');
-    if (description) {
-      description.content =
-        activeProperty.descricao_seo ||
-        `${activeProperty.titulo} em ${locationLabel(activeProperty) || "São Luís, MA"}. Conheça mais com Bira Lopes.`;
-    }
 
     renderPropertyDetail();
   } catch (error) {
@@ -351,7 +415,11 @@ function renderPropertyDetail() {
   const fotos = [...(activeProperty.gallery ?? [])].sort(
     (a, b) => Number(b.is_cover) - Number(a.is_cover),
   );
-  const galeria = montarGaleria(fotos, activeProperty.titulo);
+  const galeria = montarGaleria(
+    fotos,
+    activeProperty.titulo,
+    locationLabel(activeProperty),
+  );
 
   const layout = node("div", "detail-layout");
   const copy = node("div", "detail-copy");

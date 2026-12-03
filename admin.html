@@ -22,7 +22,13 @@
   <body class="admin-body">
     <header class="admin-header">
       <a class="wordmark" href="index.html" aria-label="Bira Lopes, voltar ao site">
-        <img class="brand-logo" src="assets/logo-trans.png" alt="" />
+        <picture class="brand-logo-picture">
+          <source
+            type="image/webp"
+            srcset="assets/logo-trans-64.webp 1x, assets/logo-trans-128.webp 2x"
+          />
+          <img class="brand-logo" src="assets/logo-trans.png" alt="" />
+        </picture>
         <span class="wordmark-copy">
           <span class="wordmark-name">Bira Lopes</span>
           <span class="wordmark-role">Painel administrativo</span>

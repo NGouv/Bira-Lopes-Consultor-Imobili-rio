@@ -8,6 +8,47 @@
       name="description"
       content="Imóveis de médio e alto padrão em São Luís, com atendimento personalizado de Bira Lopes, consultor imobiliário CRECI 6103."
     />
+    <link rel="canonical" href="https://bira-lopes-consultor.vercel.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Bira Lopes" />
+    <meta property="og:title" content="Bira Lopes | São Luís, do seu jeito" />
+    <meta
+      property="og:description"
+      content="Imóveis de médio e alto padrão em São Luís, com atendimento personalizado de Bira Lopes, consultor imobiliário CRECI 6103."
+    />
+    <meta property="og:url" content="https://bira-lopes-consultor.vercel.app/" />
+    <meta property="og:image" content="https://bira-lopes-consultor.vercel.app/og-cover.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Rua de arquitetura histórica em São Luís" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Bira Lopes | São Luís, do seu jeito" />
+    <meta
+      name="twitter:description"
+      content="Imóveis de médio e alto padrão em São Luís, com atendimento personalizado de Bira Lopes, consultor imobiliário CRECI 6103."
+    />
+    <meta name="twitter:image" content="https://bira-lopes-consultor.vercel.app/og-cover.jpg" />
+    <meta name="twitter:image:alt" content="Rua de arquitetura histórica em São Luís" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "RealEstateAgent",
+        "@id": "https://bira-lopes-consultor.vercel.app/#consultor",
+        "name": "Bira Lopes",
+        "url": "https://bira-lopes-consultor.vercel.app/",
+        "description": "Consultor imobiliário em São Luís, Maranhão.",
+        "telephone": "+559888659130",
+        "email": "biralopes.imoveis@gmail.com",
+        "areaServed": "São Luís, MA",
+        "identifier": {
+          "@type": "PropertyValue",
+          "propertyID": "CRECI",
+          "value": "6103"
+        },
+        "sameAs": ["https://www.instagram.com/biralopesimoveis/"]
+      }
+    </script>
     <!-- Google Tag Manager -->
     <script>
       (function (w, d, s, l, i) {
@@ -52,7 +93,13 @@
 
     <header class="site-header" id="topo">
       <a class="wordmark" href="#inicio" aria-label="Bira Lopes, início">
-        <img class="brand-logo" src="assets/logo-trans.png" alt="" />
+        <picture class="brand-logo-picture">
+          <source
+            type="image/webp"
+            srcset="assets/logo-trans-64.webp 1x, assets/logo-trans-128.webp 2x"
+          />
+          <img class="brand-logo" src="assets/logo-trans.png" alt="" />
+        </picture>
         <span class="wordmark-copy">
           <span class="wordmark-name">Bira Lopes</span>
           <span class="wordmark-role">Consultor Imobiliário</span>
@@ -85,12 +132,22 @@
 
     <main id="conteudo">
       <section class="hero" id="inicio" aria-labelledby="hero-title">
-        <img
-          class="hero-image"
-          src="assets/new-hero.png"
-          alt="Rua de arquitetura histórica em São Luís"
-          fetchpriority="high"
-        />
+        <picture class="hero-image-picture">
+          <source
+            type="image/webp"
+            srcset="assets/new-hero-768.webp 768w, assets/new-hero-1024.webp 1024w, assets/new-hero-1524.webp 1524w"
+            sizes="100vw"
+          />
+          <img
+            class="hero-image"
+            src="assets/new-hero.png"
+            alt="Rua de arquitetura histórica em São Luís"
+            width="1524"
+            height="1032"
+            decoding="async"
+            fetchpriority="high"
+          />
+        </picture>
         <div class="hero-shade"></div>
         <div class="hero-content page-width">
           <p class="eyebrow hero-eyebrow"><span></span> Imóveis em São Luís · Maranhão</p>
@@ -283,7 +340,13 @@
       <div class="footer-main page-width">
         <div class="footer-identity">
           <a class="wordmark footer-wordmark" href="#inicio">
-            <img class="brand-logo" src="assets/logo-trans.png" alt="" />
+            <picture class="brand-logo-picture">
+              <source
+                type="image/webp"
+                srcset="assets/logo-trans-64.webp 1x, assets/logo-trans-128.webp 2x"
+              />
+              <img class="brand-logo" src="assets/logo-trans.png" alt="" />
+            </picture>
             <span class="wordmark-copy">
               <span class="wordmark-name">Bira Lopes</span>
               <span class="wordmark-role">Consultor Imobiliário</span>
