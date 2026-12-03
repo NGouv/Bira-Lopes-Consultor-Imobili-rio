@@ -1033,3 +1033,101 @@
     font-size: 14px;
   }
 }
+
+@media (max-width: 760px) {
+  .home-page .hero-eyebrow,
+  .home-page .eyebrow,
+  .home-page .hero-meta,
+  .home-page .property-location,
+  .home-page .property-price-label,
+  .home-page .property-tag,
+  .home-page .footer-label,
+  .home-page .footer-nav {
+    font-size: 10px;
+  }
+
+  .home-page .property-card-description {
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  .home-page .property-card-features li,
+  .home-page .property-feature-label {
+    font-size: 11px;
+  }
+
+  .home-page .property-action,
+  .home-page .button,
+  .home-page .nav-cta,
+  .home-page .mobile-action-bar a,
+  .home-page .catalog-page-button {
+    font-size: 11px;
+  }
+
+  .home-page .contact-channel-copy {
+    font-size: 10px;
+  }
+
+  .home-page .contact-channel-copy strong {
+    font-size: 15px;
+  }
+
+  .home-page .contact-creci {
+    font-size: 10px;
+    line-height: 1.8;
+  }
+
+  .home-page .lead-form label,
+  .home-page .interest-fieldset legend {
+    font-size: 14px;
+  }
+
+  .home-page .lead-form .interest-chip {
+    font-size: 13px;
+  }
+
+  .home-page .lead-form-status,
+  .home-page .lead-form-note {
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  .home-page .footer-detail,
+  .home-page .footer-social,
+  .home-page .footer-bottom {
+    font-size: 10px;
+  }
+
+  .home-page .footer-detail strong,
+  .home-page .footer-social strong {
+    font-size: 12px;
+  }
+
+  .property-detail-page .property-breadcrumb {
+    font-size: 11px;
+  }
+
+  .property-detail-page .detail-purpose,
+  .property-detail-page .detail-feature > span {
+    font-size: 10px;
+  }
+
+  .property-detail-page .detail-heading .property-location {
+    font-size: 12px;
+  }
+
+  .property-detail-page .detail-description,
+  .property-detail-page .detail-about .detail-description {
+    font-size: 16px;
+    line-height: 1.75;
+  }
+
+  .property-detail-page .detail-price-per-meter {
+    font-size: 11px;
+  }
+
+  .property-detail-page .detail-copy > .button,
+  .property-detail-page .property-form-contact {
+    font-size: 12px;
+  }
+}
