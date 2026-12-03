@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://bira-lopes-consultor.vercel.app/sitemap.xml
