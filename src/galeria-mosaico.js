@@ -21,16 +21,16 @@ export function montarGaleria(fotos, titulo, localizacao = "") {
 
   if (!fotos?.length) {
     secao.classList.add("galeria-vazia");
-    secao.append(criar("p", "", "Imagens ainda não cadastradas"));
+    secao.append(criar("p", "", "Este imóvel ainda não possui fotos cadastradas."));
     return secao;
   }
 
   const total = fotos.length;
 
   const grade = criar("div", "galeria-grade");
-  grade.dataset.qtd = String(Math.min(total, 5));
+  grade.dataset.qtd = String(Math.min(total, 4));
 
-  fotos.slice(0, 5).forEach((foto, i) => {
+  fotos.slice(0, 4).forEach((foto, i) => {
     const botao = criar("button", "galeria-foto" + (i === 0 ? " galeria-foto-principal" : ""));
     botao.type = "button";
     botao.setAttribute("aria-label", `Abrir foto ${i + 1} de ${total}`);
@@ -123,8 +123,8 @@ export function montarGaleria(fotos, titulo, localizacao = "") {
     document.body.style.overflow = "";
     origem?.focus();
   });
-  palco.addEventListener("click", (e) => {
-    if (e.target === palco) tela.close();
+  tela.addEventListener("click", (event) => {
+    if (event.target === tela) tela.close();
   });
   tela.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") { e.preventDefault(); mostrar(atual - 1); }

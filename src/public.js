@@ -1,4 +1,9 @@
 import { getPublishedProperties, getPublishedPropertyBySlug } from "./services/propertyService.js";
+import {
+  catalogPageNumbers,
+  catalogUrlForPage,
+  readCatalogPage,
+} from "./services/catalogPagination.js";
 import { createImageSignedUrls } from "./services/storageService.js";
 import { submitLead } from "./services/leadService.js";
 import { montarGaleria } from "./galeria-mosaico.js";
@@ -18,7 +23,6 @@ const menuToggle = document.querySelector(".menu-toggle");
 const navigation = document.querySelector("#navegacao");
 let activeProperty = null;
 let catalogPage = 1;
-let catalogCount = 0;
 let catalogLoading = false;
 let turnstileWidgetId = null;
 let turnstileToken = "";
@@ -174,7 +178,7 @@ function propertyIcon(name) {
   return icon;
 }
 
-function appendPropertyFeatures(container, property) {
+function appendPropertyFeatures(container, property, listClass = "property-card-metrics") {
   const features = [
     ["bedrooms", property.quartos, Number(property.quartos) === 1 ? "quarto" : "quartos"],
     ["bathrooms", property.banheiros, Number(property.banheiros) === 1 ? "banheiro" : "banheiros"],
@@ -182,7 +186,7 @@ function appendPropertyFeatures(container, property) {
   ].filter(([, value]) => value != null && value !== "");
 
   if (features.length) {
-    const list = node("ul", "property-card-metrics");
+    const list = node("ul", listClass);
     for (const [iconName, value, label] of features) {
       const item = node("li", "property-card-metric");
       item.append(
@@ -215,9 +219,108 @@ function setCatalogStatus(message, state = "") {
   status.dataset.state = state;
 }
 
+function updateCatalogUrl(page, mode = "push") {
+  const url = catalogUrlForPage(window.location.href, page);
+  window.history[mode === "replace" ? "replaceState" : "pushState"](
+    { catalogPage: page },
+    "",
+    url,
+  );
+}
+
+function Pagination({ currentPage, totalPages, onPageChange }) {
+  const navigation = node("nav", "catalog-pagination");
+  navigation.id = "catalog-pagination";
+  navigation.setAttribute("aria-label", "Paginação dos imóveis");
+  navigation.hidden = totalPages <= 1;
+  if (navigation.hidden) return navigation;
+
+  const createPageButton = (page, label = String(page)) => {
+    const button = node("button", "catalog-page-button", label);
+    button.type = "button";
+    button.setAttribute(
+      "aria-label",
+      label === "Anterior" || label === "Próximo" ? label : `Página ${page}`,
+    );
+    if (page === currentPage) {
+      button.classList.add("is-current");
+      button.setAttribute("aria-current", "page");
+    }
+    button.disabled =
+      label === "Anterior"
+        ? currentPage === 1
+        : label === "Próximo"
+          ? currentPage === totalPages
+          : page === currentPage;
+    button.addEventListener("click", () => onPageChange(page));
+    return button;
+  };
+
+  navigation.append(createPageButton(currentPage - 1, "Anterior"));
+  for (const page of catalogPageNumbers(currentPage, totalPages)) {
+    if (page === null) {
+      navigation.append(node("span", "catalog-page-ellipsis", "…"));
+      continue;
+    }
+    navigation.append(createPageButton(page));
+  }
+  navigation.append(createPageButton(currentPage + 1, "Próximo"));
+  return navigation;
+}
+
+function propertyDetailUrl(property) {
+  const url = new URL("imovel.html", window.location.href);
+  url.searchParams.set("slug", property.slug);
+  if (catalogPage > 1) url.searchParams.set("pagina", String(catalogPage));
+  return url.href;
+}
+
+function createFavoriteButton(property, className) {
+  const propertyId = String(property.id);
+  const favoriteButton = node("button", className);
+  favoriteButton.type = "button";
+  favoriteButton.dataset.propertyId = propertyId;
+  const heart = propertyIcon("heart");
+  favoriteButton.append(heart);
+
+  const syncFavoriteState = () => {
+    const isFavorite = favoritePropertyIds.has(propertyId);
+    favoriteButton.setAttribute("aria-pressed", String(isFavorite));
+    favoriteButton.setAttribute(
+      "aria-label",
+      isFavorite
+        ? `Remover ${property.titulo} dos favoritos`
+        : `Adicionar ${property.titulo} aos favoritos`,
+    );
+    heart.setAttribute("fill", isFavorite ? "currentColor" : "none");
+  };
+  syncFavoriteState();
+  favoriteButton.addEventListener("click", () => {
+    if (favoritePropertyIds.has(propertyId)) favoritePropertyIds.delete(propertyId);
+    else favoritePropertyIds.add(propertyId);
+    persistFavoritePropertyIds();
+    document.querySelectorAll("[data-property-id]").forEach((button) => {
+      if (button.dataset.propertyId !== propertyId) return;
+      const isFavorite = favoritePropertyIds.has(propertyId);
+      button.setAttribute("aria-pressed", String(isFavorite));
+      button.setAttribute(
+        "aria-label",
+        isFavorite
+          ? `Remover ${property.titulo} dos favoritos`
+          : `Adicionar ${property.titulo} aos favoritos`,
+      );
+      button.querySelector("svg")?.setAttribute(
+        "fill",
+        isFavorite ? "currentColor" : "none",
+      );
+    });
+  });
+  return favoriteButton;
+}
+
 function PropertyCard({ property, coverUrl, imageCount }) {
   const article = node("article", "property-card");
-  const detailUrl = `imovel.html?slug=${encodeURIComponent(property.slug)}`;
+  const detailUrl = propertyDetailUrl(property);
 
   const photoWrap = node("div", "property-photo-wrap");
   const photoLink = node("a", "property-photo-link");
@@ -261,34 +364,7 @@ function PropertyCard({ property, coverUrl, imageCount }) {
     ),
   );
 
-  const isFavorite = favoritePropertyIds.has(String(property.id));
-  const favoriteButton = node("button", "property-favorite");
-  favoriteButton.type = "button";
-  favoriteButton.setAttribute("aria-pressed", String(isFavorite));
-  favoriteButton.setAttribute(
-    "aria-label",
-    isFavorite
-      ? `Remover ${property.titulo} dos favoritos`
-      : `Adicionar ${property.titulo} aos favoritos`,
-  );
-  const heart = propertyIcon("heart");
-  heart.setAttribute("fill", isFavorite ? "currentColor" : "none");
-  favoriteButton.append(heart);
-  favoriteButton.addEventListener("click", () => {
-    const propertyId = String(property.id);
-    const nowFavorite = !favoritePropertyIds.has(propertyId);
-    if (nowFavorite) favoritePropertyIds.add(propertyId);
-    else favoritePropertyIds.delete(propertyId);
-    persistFavoritePropertyIds();
-    favoriteButton.setAttribute("aria-pressed", String(nowFavorite));
-    favoriteButton.setAttribute(
-      "aria-label",
-      nowFavorite
-        ? `Remover ${property.titulo} dos favoritos`
-        : `Adicionar ${property.titulo} aos favoritos`,
-    );
-    heart.setAttribute("fill", nowFavorite ? "currentColor" : "none");
-  });
+  const favoriteButton = createFavoriteButton(property, "property-favorite");
   photoWrap.append(photoLink, imageBadge, favoriteButton);
 
   const copy = node("div", "property-copy");
@@ -316,15 +392,6 @@ function PropertyCard({ property, coverUrl, imageCount }) {
     );
   }
 
-  const message = propertyMessage(property);
-  const interest = node("a", "property-card-interest whatsapp-link", "Tenho interesse ↗");
-  interest.href = createWhatsAppLink(message);
-  interest.target = "_blank";
-  interest.rel = "noopener noreferrer";
-  interest.dataset.analyticsPosition = "property_card";
-  interest.dataset.message = message;
-  copy.append(interest);
-
   const bottom = node("div", "property-bottom");
   bottom.append(
     node("strong", "property-price", formatPrice(property.preco, property.finalidade)),
@@ -337,19 +404,28 @@ function PropertyCard({ property, coverUrl, imageCount }) {
   return article;
 }
 
-async function loadCatalog(page = catalogPage) {
+async function loadCatalog(
+  page = catalogPage,
+  { historyMode = "push", scrollToSection = true } = {},
+) {
   if (!propertyTrack || catalogLoading) return;
   catalogLoading = true;
   propertyTrack.replaceChildren();
   setCatalogStatus("Carregando empreendimentos...", "loading");
-  const pagination = document.querySelector("#catalog-pagination");
-  if (pagination) pagination.hidden = true;
+  const paginationContainer = document.querySelector("#catalog-pagination");
+  if (paginationContainer) paginationContainer.hidden = true;
 
   try {
-    const result = await getPublishedProperties({ page, pageSize: PAGE_SIZE });
+    let result = await getPublishedProperties({ page, pageSize: PAGE_SIZE });
+    const totalPages = Math.max(1, Math.ceil(result.count / PAGE_SIZE));
+    if (page > totalPages) {
+      page = totalPages;
+      result = await getPublishedProperties({ page, pageSize: PAGE_SIZE });
+      historyMode = "replace";
+    }
     catalogPage = result.page;
-    catalogCount = result.count;
     propertyTrack.dataset.cardCount = String(result.data.length);
+    updateCatalogUrl(catalogPage, historyMode);
 
     const covers = result.data
       .filter((property) => property.cover_storage_path)
@@ -378,16 +454,24 @@ async function loadCatalog(page = catalogPage) {
       setCatalogStatus("");
     }
 
-    if (pagination) {
-      pagination.hidden = result.count <= result.pageSize;
-      const label = document.querySelector("#catalog-page-label");
-      if (label) {
-        label.textContent = `Página ${result.page} de ${Math.max(1, Math.ceil(result.count / result.pageSize))}`;
-      }
-      const previous = pagination.querySelector('[data-page-step="-1"]');
-      const next = pagination.querySelector('[data-page-step="1"]');
-      if (previous) previous.disabled = result.page === 1;
-      if (next) next.disabled = result.page * result.pageSize >= result.count;
+    if (paginationContainer) {
+      paginationContainer.replaceWith(
+        Pagination({
+          currentPage: result.page,
+          totalPages,
+          onPageChange: (nextPage) => loadCatalog(nextPage),
+        }),
+      );
+      const currentPagination = document.querySelector("#catalog-pagination");
+      if (currentPagination) currentPagination.id = "catalog-pagination";
+    }
+    if (scrollToSection) {
+      document.querySelector("#imoveis")?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "start",
+      });
     }
   } catch (error) {
     console.error("Falha ao carregar o catálogo:", error);
@@ -406,7 +490,9 @@ async function loadCatalog(page = catalogPage) {
     );
     const retry = node("button", "button button-dark", "Tentar novamente");
     retry.type = "button";
-    retry.addEventListener("click", () => loadCatalog(page));
+    retry.addEventListener("click", () =>
+      loadCatalog(page, { historyMode: "replace", scrollToSection: false }),
+    );
     propertyTrack.append(retry);
   } finally {
     catalogLoading = false;
@@ -418,7 +504,8 @@ function createWhatsAppLink(message) {
 }
 
 function propertyMessage(property) {
-  return `Olá, Bira! Tenho interesse em ${property.titulo} (${locationLabel(property) || "São Luís"}).`;
+  const url = propertyDetailUrl(property);
+  return `Olá, Bira! Gostaria de mais informações sobre ${property.titulo}. ${url}`;
 }
 
 function appendDetailFeatures(container, property) {
@@ -430,7 +517,7 @@ function appendDetailFeatures(container, property) {
   ].filter(([, value]) => value != null && value !== "");
 
   if (!features.length) return;
-  const list = node("ul", "detail-features");
+  const list = node("ul", "detail-features detail-feature-cards");
   for (const [iconName, value, label] of features) {
     const item = node("li", "detail-feature");
     item.append(
@@ -441,6 +528,235 @@ function appendDetailFeatures(container, property) {
     list.append(item);
   }
   container.append(list);
+}
+
+function createDetailBackLink() {
+  const back = node("a", "detail-back-link", "← Voltar aos imóveis");
+  const url = new URL("index.html", window.location.href);
+  const page = new URLSearchParams(window.location.search).get("pagina");
+  if (page && Number.isSafeInteger(Number(page)) && Number(page) > 1) {
+    url.searchParams.set("pagina", page);
+  }
+  url.hash = "imoveis";
+  back.href = url.href;
+  return back;
+}
+
+function createDetailLocation(property) {
+  const location = node("p", "detail-location");
+  location.append(
+    propertyIcon("pin"),
+    node("span", "", locationLabel(property) || "Localização não informada"),
+  );
+  return location;
+}
+
+function createDetailPrice(className = "detail-price") {
+  const price = node("div", className);
+  price.append(
+    node("span", "detail-price-label", "Preço"),
+    node(
+      "strong",
+      "property-price",
+      formatPrice(activeProperty.preco, activeProperty.finalidade),
+    ),
+  );
+  return price;
+}
+
+function currentPropertyUrl() {
+  return new URL(window.location.href).href;
+}
+
+async function copyPropertyLink(status) {
+  const url = currentPropertyUrl();
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(url);
+  } else {
+    const temporaryInput = node("textarea", "share-copy-input");
+    temporaryInput.value = url;
+    temporaryInput.setAttribute("readonly", "");
+    temporaryInput.style.position = "fixed";
+    temporaryInput.style.opacity = "0";
+    document.body.append(temporaryInput);
+    temporaryInput.select();
+    const copied = document.execCommand("copy");
+    temporaryInput.remove();
+    if (!copied) throw new Error("Não foi possível copiar o link.");
+  }
+  status.textContent = "Link copiado.";
+}
+
+function createShareButton(status) {
+  const share = node("button", "detail-icon-button");
+  share.type = "button";
+  share.setAttribute("aria-label", "Compartilhar imóvel");
+  share.append(node("span", "", "↗"));
+  share.addEventListener("click", async () => {
+    const shareData = {
+      title: `${activeProperty.titulo} | Bira Lopes`,
+      text: `Confira este imóvel: ${activeProperty.titulo}`,
+      url: currentPropertyUrl(),
+    };
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch (error) {
+        if (error?.name !== "AbortError") {
+          console.error("Não foi possível compartilhar o imóvel.", error);
+          status.textContent = "Não foi possível compartilhar o imóvel.";
+        }
+      }
+      return;
+    }
+    try {
+      await copyPropertyLink(status);
+    } catch (error) {
+      console.error("Não foi possível copiar o link do imóvel.", error);
+      status.textContent = "Não foi possível copiar o link.";
+    }
+  });
+  return share;
+}
+
+function createPropertyWhatsAppLink(label, message, className) {
+  const link = node("a", `${className} whatsapp-link`, label);
+  link.href = createWhatsAppLink(message);
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.dataset.analyticsPosition = "property_detail";
+  link.dataset.message = message;
+  return link;
+}
+
+function createPropertyContactCard() {
+  const contact = node("aside", "detail-contact-card");
+  const identity = node("div", "detail-consultant");
+  const logo = node("img", "detail-consultant-logo");
+  logo.src = "assets/logo-trans-128.webp";
+  logo.alt = "Bira Lopes";
+  logo.width = 64;
+  logo.height = 64;
+  identity.append(
+    logo,
+    node("div", "detail-consultant-copy"),
+  );
+  identity.querySelector(".detail-consultant-copy").append(
+    node("strong", "", "Bira Lopes"),
+    node("span", "", "Consultor imobiliário"),
+  );
+  contact.append(
+    identity,
+    node(
+      "p",
+      "detail-contact-copy",
+      "Estou à disposição para ajudar você a conhecer melhor este imóvel.",
+    ),
+  );
+
+  const baseMessage = propertyMessage(activeProperty);
+  contact.append(
+    createPropertyWhatsAppLink(
+      "Falar no WhatsApp",
+      baseMessage,
+      "button button-dark detail-contact-primary",
+    ),
+    createPropertyWhatsAppLink(
+      "Agendar visita",
+      `Olá, Bira! Gostaria de agendar uma visita para conhecer ${activeProperty.titulo}. ${currentPropertyUrl()}`,
+      "button detail-contact-secondary",
+    ),
+  );
+  const phone = node("a", "detail-contact-phone", "+55 (98) 8865-9130");
+  phone.href = "tel:+559888659130";
+  contact.append(phone);
+  return contact;
+}
+
+function createDetailVideoSection(property) {
+  const videos = [];
+  if (property.video_ativo && property.video_url) {
+    try {
+      videos.push({
+        type: "youtube",
+        source: property.video_url,
+        embed: getYouTubeEmbedUrl(property.video_url),
+      });
+    } catch (error) {
+      console.error("URL de vídeo inválida no cadastro:", error);
+      videos.push({ type: "youtube", source: property.video_url, embed: null });
+    }
+  }
+  if (property.reel_url) {
+    try {
+      videos.push({
+        type: "instagram",
+        source: property.reel_url,
+        embed: getInstagramReelEmbedUrl(property.reel_url),
+      });
+    } catch (error) {
+      console.error("URL de Reel inválida no cadastro:", error);
+      videos.push({ type: "instagram", source: property.reel_url, embed: null });
+    }
+  }
+  if (!videos.length) return null;
+
+  const section = node("section", "property-video-section");
+  section.append(
+    node("p", "eyebrow", "Vídeo"),
+    node("h2", "", "Conheça este imóvel em vídeo"),
+  );
+  for (const videoData of videos) {
+    const fallback = node("p", "detail-video-fallback");
+    fallback.hidden = Boolean(videoData.embed);
+    fallback.append(
+      node(
+        "span",
+        "",
+        "Não foi possível exibir a incorporação. Assista diretamente na plataforma: ",
+      ),
+    );
+    const platformLink = node("a", "", videoData.type === "instagram" ? "Instagram" : "YouTube");
+    try {
+      const sourceUrl = new URL(videoData.source);
+      const allowedHosts =
+        videoData.type === "instagram"
+          ? ["instagram.com", "www.instagram.com"]
+          : ["youtube.com", "www.youtube.com", "youtu.be", "www.youtu.be"];
+      if (sourceUrl.protocol === "https:" && allowedHosts.includes(sourceUrl.hostname)) {
+        platformLink.href = sourceUrl.href;
+        platformLink.target = "_blank";
+        platformLink.rel = "noopener noreferrer";
+        fallback.append(platformLink);
+      }
+    } catch (error) {
+      console.error("URL externa de vídeo inválida no cadastro:", error);
+    }
+
+    if (videoData.embed) {
+      const video = node(
+        "iframe",
+        videoData.type === "instagram"
+          ? "property-video property-video-instagram"
+          : "property-video",
+      );
+      video.src = videoData.embed;
+      video.title = `${videoData.type === "instagram" ? "Reel" : "Vídeo"}: ${property.titulo}`;
+      video.loading = "lazy";
+      video.referrerPolicy = "strict-origin-when-cross-origin";
+      if (videoData.type === "youtube") {
+        video.allow =
+          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+        video.allowFullscreen = true;
+      }
+      video.addEventListener("error", () => {
+        fallback.hidden = false;
+      });
+      section.append(video);
+    }
+    section.append(fallback);
+  }
+  return section;
 }
 
 async function showPropertyDetail() {
@@ -469,7 +785,8 @@ async function showPropertyDetail() {
     const signedByPath = new Map(signed.map((item) => [item.path, item.signedUrl]));
     const galleryImages = (activeProperty.empreendimento_imagens ?? [])
       .sort((a, b) => a.ordem - b.ordem)
-      .map((image) => ({ ...image, url: signedByPath.get(image.storage_path) }));
+      .map((image) => ({ ...image, url: signedByPath.get(image.storage_path) }))
+      .filter((image) => image.url);
     activeProperty.gallery = galleryImages;
 
     renderPropertyDetail();
@@ -498,42 +815,42 @@ async function showPropertyDetail() {
 
 function renderPropertyNotFound(message) {
   const wrapper = node("div", "property-not-found");
+  const back = createDetailBackLink();
   wrapper.append(
+    back,
     node("p", "eyebrow", "Empreendimento indisponível"),
     node("h1", "", message),
   );
-  const back = node("a", "button button-dark", "Voltar ao catálogo ↗");
-  back.href = "index.html#imoveis";
-  wrapper.append(back);
   detailContent.replaceChildren(wrapper);
 }
 
 function renderPropertyDetail() {
-  const breadcrumb = node("nav", "property-breadcrumb");
-  breadcrumb.setAttribute("aria-label", "Trilha de navegação");
-  const catalogCrumb = node("a", "", "Imóveis");
-  catalogCrumb.href = "index.html#imoveis";
-  const cityCrumb = node("a", "", "São Luís");
-  cityCrumb.href = "index.html#bairros";
-  breadcrumb.append(
-    catalogCrumb,
-    node("span", "", "›"),
-    cityCrumb,
-    node("span", "", "›"),
-    node("span", "property-breadcrumb-current", activeProperty.titulo),
-  );
-
+  const detail = node("div", "property-detail-content");
+  detail.append(createDetailBackLink());
   const heading = node("header", "detail-heading");
-  const labels = node("div", "detail-labels");
+  const titleContent = node("div", "detail-title-content");
+  const labels = node("div", "detail-labels detail-pills");
   labels.append(
-    node("span", "sample-label", activeProperty.tipo),
     node("span", "detail-purpose", purposeLabel(activeProperty.finalidade)),
+    node("span", "detail-type", activeProperty.tipo),
   );
-  heading.append(
+  titleContent.append(
     labels,
     node("h1", "", activeProperty.titulo),
-    node("p", "property-location", locationLabel(activeProperty) || "São Luís, MA"),
+    createDetailLocation(activeProperty),
   );
+  const priceTools = node("div", "detail-price-tools");
+  priceTools.append(createDetailPrice("detail-summary-price"));
+  const actions = node("div", "detail-icon-actions");
+  const shareStatus = node("p", "detail-share-status");
+  shareStatus.setAttribute("role", "status");
+  shareStatus.setAttribute("aria-live", "polite");
+  actions.append(
+    createShareButton(shareStatus),
+    createFavoriteButton(activeProperty, "detail-icon-button detail-favorite"),
+  );
+  priceTools.append(actions, shareStatus);
+  heading.append(titleContent, priceTools);
 
   const fotos = [...(activeProperty.gallery ?? [])].sort(
     (a, b) => Number(b.is_cover) - Number(a.is_cover),
@@ -544,80 +861,36 @@ function renderPropertyDetail() {
     locationLabel(activeProperty),
   );
 
-  const layout = node("div", "detail-layout");
-  const copy = node("div", "detail-copy");
-  appendDetailFeatures(copy, activeProperty);
-  const price = node("div", "detail-price");
-  price.append(
-    node("span", "property-price-label", activeProperty.finalidade === "aluguel" ? "Valor mensal" : activeProperty.finalidade === "lancamento" ? "Investimento" : "Valor"),
-    node("strong", "property-price", formatPrice(activeProperty.preco, activeProperty.finalidade)),
-  );
-  if (
-    activeProperty.finalidade === "venda" &&
-    Number(activeProperty.preco) > 0 &&
-    Number(activeProperty.metragem) > 0
-  ) {
-    const pricePerMeter = new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-      maximumFractionDigits: 0,
-    }).format(Number(activeProperty.preco) / Number(activeProperty.metragem));
-    price.append(node("span", "detail-price-per-meter", `${pricePerMeter} / m²`));
-  }
-  const contact = node("a", "button button-dark", "Tenho interesse ↗");
-  contact.href = createWhatsAppLink(propertyMessage(activeProperty));
-  contact.target = "_blank";
-  contact.rel = "noopener noreferrer";
-  contact.dataset.analyticsPosition = "property_detail";
-  const formContact = node("a", "property-form-contact", "Prefiro enviar uma mensagem pelo formulário");
-  formContact.href = `index.html?empreendimento=${encodeURIComponent(activeProperty.id)}#contato`;
-  copy.append(price, contact, formContact);
-
-  const about = node("section", "detail-about");
+  const contentGrid = node("div", "detail-content-grid");
+  const mainContent = node("div", "detail-main-content");
+  appendDetailFeatures(mainContent, activeProperty);
+  const about = node("section", "detail-about detail-section");
   about.append(
-    node("p", "eyebrow", "Detalhes"),
-    node("h2", "", "Sobre o imóvel"),
-    node("p", "detail-description", activeProperty.descricao),
+    node("p", "eyebrow", "Sobre o imóvel"),
+    node("h2", "", "Um espaço para chamar de seu."),
+    node(
+      "p",
+      "detail-description",
+      activeProperty.descricao || "Descrição não informada.",
+    ),
   );
-  layout.append(about, copy);
+  mainContent.append(about);
+  contentGrid.append(mainContent, createPropertyContactCard());
 
-  const mediaSection = node("section", "property-video-section");
-  if (
-    (activeProperty.video_ativo && activeProperty.video_url) ||
-    activeProperty.reel_url
-  ) {
-    mediaSection.append(node("h2", "", "Conheça o empreendimento"));
-    if (activeProperty.video_ativo && activeProperty.video_url) {
-      try {
-        const video = node("iframe", "property-video");
-        video.src = getYouTubeEmbedUrl(activeProperty.video_url);
-        video.title = `Vídeo: ${activeProperty.titulo}`;
-        video.loading = "lazy";
-        video.referrerPolicy = "strict-origin-when-cross-origin";
-        video.allow =
-          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-        video.allowFullscreen = true;
-        mediaSection.append(video);
-      } catch (error) {
-        console.error("URL de vídeo inválida no cadastro:", error);
-      }
-    }
-    if (activeProperty.reel_url) {
-      try {
-        const reel = node("iframe", "property-video property-video-instagram");
-        reel.src = getInstagramReelEmbedUrl(activeProperty.reel_url);
-        reel.title = `Reel do Instagram: ${activeProperty.titulo}`;
-        reel.loading = "lazy";
-        reel.referrerPolicy = "strict-origin-when-cross-origin";
-        mediaSection.append(reel);
-      } catch (error) {
-        console.error("URL de Reel inválida no cadastro:", error);
-      }
-    }
-  }
+  const mobileBar = node("div", "detail-mobile-bar");
+  const mobilePrice = createDetailPrice("detail-mobile-price");
+  const mobileWhatsapp = createPropertyWhatsAppLink(
+    "WhatsApp",
+    propertyMessage(activeProperty),
+    "button button-dark",
+  );
+  mobileBar.append(mobilePrice, mobileWhatsapp);
 
-  detailContent.replaceChildren(breadcrumb, heading, galeria, layout);
-  if (mediaSection.childElementCount > 1) detailContent.append(mediaSection);
+  detail.append(heading, galeria);
+  const mediaSection = createDetailVideoSection(activeProperty);
+  if (mediaSection) detail.append(mediaSection);
+  detail.append(contentGrid, mobileBar);
+  detailContent.replaceChildren(detail);
 }
 
 function rememberAttribution() {
@@ -760,7 +1033,13 @@ function initializeLeadForm() {
   });
 }
 
-if (propertyTrack) loadCatalog();
+if (propertyTrack) {
+  catalogPage = readCatalogPage(window.location.search);
+  loadCatalog(catalogPage, { historyMode: "replace", scrollToSection: false });
+  window.addEventListener("popstate", () => {
+    loadCatalog(readCatalogPage(window.location.search), { historyMode: "replace" });
+  });
+}
 if (detailContent) showPropertyDetail();
 rememberAttribution();
 initializeLeadForm();
@@ -813,18 +1092,6 @@ if (menuToggle && navigation) {
     menuToggle.focus();
   });
 }
-
-document.addEventListener("click", (event) => {
-  const pageButton = event.target.closest("[data-page-step]");
-  if (pageButton && !catalogLoading) {
-    const nextPage = catalogPage + Number(pageButton.dataset.pageStep);
-    if (nextPage >= 1 && (nextPage - 1) * PAGE_SIZE < catalogCount) {
-      loadCatalog(nextPage);
-    }
-    return;
-  }
-
-});
 
 document.addEventListener("click", (event) => {
   const whatsappLink =
