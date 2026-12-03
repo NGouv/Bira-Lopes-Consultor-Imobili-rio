@@ -56,23 +56,32 @@ export async function getPublishedProperties({ page = 1, pageSize = PAGE_SIZE_DE
   }
 
   const propertyIds = data.map((property) => property.id);
-  const { data: covers, error: coversError } = await client
+  const { data: images, error: imagesError } = await client
     .from("empreendimento_imagens")
-    .select("empreendimento_id,storage_path")
+    .select("empreendimento_id,storage_path,is_cover,ordem")
     .in("empreendimento_id", propertyIds)
-    .eq("is_cover", true);
+    .order("ordem", { ascending: true });
 
-  if (coversError) throw coversError;
+  if (imagesError) throw imagesError;
 
-  const coverByProperty = new Map(
-    covers.map((cover) => [cover.empreendimento_id, cover.storage_path]),
-  );
+  const imagesByProperty = new Map();
+  for (const image of images) {
+    const propertyImages = imagesByProperty.get(image.empreendimento_id) ?? [];
+    propertyImages.push(image);
+    imagesByProperty.set(image.empreendimento_id, propertyImages);
+  }
 
   return {
-    data: data.map((property) => ({
-      ...property,
-      cover_storage_path: coverByProperty.get(property.id) ?? null,
-    })),
+    data: data.map((property) => {
+      const propertyImages = imagesByProperty.get(property.id) ?? [];
+      const cover =
+        propertyImages.find((image) => image.is_cover) ?? propertyImages[0];
+      return {
+        ...property,
+        cover_storage_path: cover?.storage_path ?? null,
+        image_count: propertyImages.length,
+      };
+    }),
     count: count ?? 0,
     page,
     pageSize,

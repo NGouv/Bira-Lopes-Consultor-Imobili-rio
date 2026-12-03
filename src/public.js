@@ -11,6 +11,7 @@ import {
 const WHATSAPP_PHONE = "559888659130";
 const SITE_ORIGIN = "https://bira-lopes-consultor.vercel.app";
 const PAGE_SIZE = 9;
+const FAVORITES_STORAGE_KEY = "bira-property-favorites";
 const propertyTrack = document.querySelector("#property-track");
 const detailContent = document.querySelector("#property-detail-content");
 const menuToggle = document.querySelector(".menu-toggle");
@@ -21,6 +22,33 @@ let catalogCount = 0;
 let catalogLoading = false;
 let turnstileWidgetId = null;
 let turnstileToken = "";
+const favoritePropertyIds = readFavoritePropertyIds();
+
+function readFavoritePropertyIds() {
+  try {
+    const stored = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+    if (stored === null) return new Set();
+    const parsed = JSON.parse(stored);
+    if (!Array.isArray(parsed) || parsed.some((id) => typeof id !== "string")) {
+      throw new TypeError("A lista de imóveis favoritos está inválida.");
+    }
+    return new Set(parsed);
+  } catch (error) {
+    console.warn("Não foi possível carregar os imóveis favoritos.", error);
+    return new Set();
+  }
+}
+
+function persistFavoritePropertyIds() {
+  try {
+    window.localStorage.setItem(
+      FAVORITES_STORAGE_KEY,
+      JSON.stringify([...favoritePropertyIds]),
+    );
+  } catch (error) {
+    console.error("Não foi possível salvar os imóveis favoritos.", error);
+  }
+}
 
 function node(tag, className, value) {
   const element = document.createElement(tag);
@@ -125,6 +153,9 @@ function propertyIcon(name) {
     bedrooms: ["M3 19V5", "M3 15h18v4", "M7 15V9h5a3 3 0 0 1 3 3v3", "M15 11h3a3 3 0 0 1 3 3v1"],
     bathrooms: ["M4 12h16v2a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-2Z", "M7 12V6a2 2 0 0 1 4 0v1"],
     parking: ["M5 17 6.5 9h11l1.5 8", "M4 17h16v3H4z", "M7 13h.01", "M17 13h.01", "M9 12h6a2 2 0 0 0 0-4h-3v8"],
+    pin: ["M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z", "M12 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"],
+    image: ["M3 4h18v16H3z", "m3 15 5-5 4 4 3-3 6 6", "M8.5 8.5h.01"],
+    heart: ["M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"],
   };
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   icon.setAttribute("class", "property-feature-icon");
@@ -145,20 +176,36 @@ function propertyIcon(name) {
 
 function appendPropertyFeatures(container, property) {
   const features = [
-    ["area", property.metragem != null && `${Number(property.metragem).toLocaleString("pt-BR")} m²`, "Metragem"],
-    ["bedrooms", property.quartos, "Quartos"],
-    ["bathrooms", property.banheiros, "Banheiros"],
-    ["parking", property.vagas, "Vagas"],
+    ["bedrooms", property.quartos, Number(property.quartos) === 1 ? "quarto" : "quartos"],
+    ["bathrooms", property.banheiros, Number(property.banheiros) === 1 ? "banheiro" : "banheiros"],
+    ["parking", property.vagas, Number(property.vagas) === 1 ? "vaga" : "vagas"],
   ].filter(([, value]) => value != null && value !== "");
 
-  if (!features.length) return;
-  const list = node("ul", "property-card-features");
-  for (const [iconName, value, label] of features) {
-    const item = node("li");
-    item.append(propertyIcon(iconName), node("span", "", String(value)), node("span", "property-feature-label", label));
-    list.append(item);
+  if (features.length) {
+    const list = node("ul", "property-card-metrics");
+    for (const [iconName, value, label] of features) {
+      const item = node("li", "property-card-metric");
+      item.append(
+        propertyIcon(iconName),
+        node("span", "", `${value} ${label}`),
+      );
+      list.append(item);
+    }
+    container.append(list);
   }
-  container.append(list);
+
+  if (property.metragem != null && property.metragem !== "") {
+    const area = node("p", "property-card-area");
+    area.append(
+      propertyIcon("area"),
+      node(
+        "span",
+        "",
+        `${Number(property.metragem).toLocaleString("pt-BR")} m²`,
+      ),
+    );
+    container.append(area);
+  }
 }
 
 function setCatalogStatus(message, state = "") {
@@ -168,50 +215,125 @@ function setCatalogStatus(message, state = "") {
   status.dataset.state = state;
 }
 
-function propertyCard(property, coverUrl) {
+function PropertyCard({ property, coverUrl, imageCount }) {
   const article = node("article", "property-card");
-  const link = node("a", "property-card-link");
-  link.href = `imovel.html?slug=${encodeURIComponent(property.slug)}`;
-  link.setAttribute("aria-label", `Ver imóvel: ${property.titulo}`);
+  const detailUrl = `imovel.html?slug=${encodeURIComponent(property.slug)}`;
 
   const photoWrap = node("div", "property-photo-wrap");
+  const photoLink = node("a", "property-photo-link");
+  photoLink.href = detailUrl;
+  photoLink.setAttribute("aria-label", `Ver imóvel: ${property.titulo}`);
   if (coverUrl) {
     const image = node("img", "property-photo");
     image.src = coverUrl;
-    const location = locationLabel(property);
+    const location = [property.bairro, property.cidade].filter(Boolean).join(", ");
     image.alt = location
-      ? `Imóvel ${property.titulo}, em ${location}`
-      : `Imóvel ${property.titulo}`;
+      ? `${property.titulo}, ${location}`
+      : property.titulo;
     image.loading = "lazy";
     image.decoding = "async";
-    photoWrap.append(image);
+    photoLink.append(image);
   } else {
-    photoWrap.append(node("span", "property-photo-placeholder", "Imagem não cadastrada"));
+    photoLink.append(
+      node("span", "property-photo-placeholder", "Imagem não cadastrada"),
+    );
   }
   const tags = node("div", "property-tags");
+  if (property.destaque) {
+    tags.append(node("span", "property-tag property-tag-featured", "Destaque"));
+  }
   tags.append(node("span", "property-tag", purposeLabel(property.finalidade)));
-  if (property.destaque) tags.append(node("span", "property-tag property-tag-featured", "Destaque"));
-  photoWrap.append(tags);
+  if ((property.video_ativo && property.video_url) || property.reel_url) {
+    tags.append(node("span", "property-tag property-tag-video", "▶ Vídeo"));
+  }
+  photoLink.append(tags);
+
+  const numericImageCount = Number.isSafeInteger(Number(imageCount))
+    ? Number(imageCount)
+    : 0;
+  const imageBadge = node("span", "property-photo-count");
+  imageBadge.append(
+    propertyIcon("image"),
+    node(
+      "span",
+      "",
+      `${numericImageCount} ${numericImageCount === 1 ? "foto" : "fotos"}`,
+    ),
+  );
+
+  const isFavorite = favoritePropertyIds.has(String(property.id));
+  const favoriteButton = node("button", "property-favorite");
+  favoriteButton.type = "button";
+  favoriteButton.setAttribute("aria-pressed", String(isFavorite));
+  favoriteButton.setAttribute(
+    "aria-label",
+    isFavorite
+      ? `Remover ${property.titulo} dos favoritos`
+      : `Adicionar ${property.titulo} aos favoritos`,
+  );
+  const heart = propertyIcon("heart");
+  heart.setAttribute("fill", isFavorite ? "currentColor" : "none");
+  favoriteButton.append(heart);
+  favoriteButton.addEventListener("click", () => {
+    const propertyId = String(property.id);
+    const nowFavorite = !favoritePropertyIds.has(propertyId);
+    if (nowFavorite) favoritePropertyIds.add(propertyId);
+    else favoritePropertyIds.delete(propertyId);
+    persistFavoritePropertyIds();
+    favoriteButton.setAttribute("aria-pressed", String(nowFavorite));
+    favoriteButton.setAttribute(
+      "aria-label",
+      nowFavorite
+        ? `Remover ${property.titulo} dos favoritos`
+        : `Adicionar ${property.titulo} aos favoritos`,
+    );
+    heart.setAttribute("fill", nowFavorite ? "currentColor" : "none");
+  });
+  photoWrap.append(photoLink, imageBadge, favoriteButton);
 
   const copy = node("div", "property-copy");
-  copy.append(node("p", "property-location", locationLabel(property) || "São Luís, MA"));
-  copy.append(node("h3", "", property.titulo));
-  const description = node("p", "property-card-description", property.descricao);
-  copy.append(description);
-  appendPropertyFeatures(copy, property);
+  const locationText = [property.bairro, property.cidade].filter(Boolean).join(", ");
+  if (locationText) {
+    const location = node("p", "property-location");
+    location.append(
+      propertyIcon("pin"),
+      node("span", "", locationText),
+    );
+    copy.append(location);
+  }
+  const heading = node("h3", "");
+  const titleLink = node("a", "", property.titulo);
+  titleLink.href = detailUrl;
+  heading.append(titleLink);
+  copy.append(heading);
+  const featureDetails = node("div", "property-card-details");
+  appendPropertyFeatures(featureDetails, property);
+  if (featureDetails.childElementCount) {
+    copy.append(
+      node("hr", "property-card-divider"),
+      featureDetails,
+      node("hr", "property-card-divider"),
+    );
+  }
 
-  link.append(photoWrap, copy);
+  const message = propertyMessage(property);
+  const interest = node("a", "property-card-interest whatsapp-link", "Tenho interesse ↗");
+  interest.href = createWhatsAppLink(message);
+  interest.target = "_blank";
+  interest.rel = "noopener noreferrer";
+  interest.dataset.analyticsPosition = "property_card";
+  interest.dataset.message = message;
+  copy.append(interest);
+
   const bottom = node("div", "property-bottom");
-  const price = node("div");
-  price.append(
-    node("span", "property-price-label", property.finalidade === "aluguel" ? "Valor mensal" : property.finalidade === "lancamento" ? "Valores" : "Valor"),
+  bottom.append(
     node("strong", "property-price", formatPrice(property.preco, property.finalidade)),
   );
-  const action = node("a", "property-action", "Ver imóvel");
-  action.href = link.href;
+  const action = node("a", "property-action", "Ver imóvel →");
+  action.href = detailUrl;
   action.setAttribute("aria-label", `Ver imóvel: ${property.titulo}`);
-  bottom.append(price, action);
-  article.append(link, bottom);
+  bottom.append(action);
+  article.append(photoWrap, copy, bottom);
   return article;
 }
 
@@ -237,12 +359,13 @@ async function loadCatalog(page = catalogPage) {
 
     for (const property of result.data) {
       propertyTrack.append(
-        propertyCard(
+        PropertyCard({
           property,
-          property.cover_storage_path
+          coverUrl: property.cover_storage_path
             ? signedByPath.get(property.cover_storage_path)
             : null,
-        ),
+          imageCount: property.image_count,
+        }),
       );
     }
     if (result.data.length === 0) {
