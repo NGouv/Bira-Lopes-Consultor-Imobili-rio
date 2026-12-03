@@ -3,4 +3,7 @@
   <url>
     <loc>https://bira-lopes-consultor.vercel.app/</loc>
   </url>
+  <url>
+    <loc>https://bira-lopes-consultor.vercel.app/imovel.html?slug=teste</loc>
+  </url>
 </urlset>
