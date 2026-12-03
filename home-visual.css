@@ -137,6 +137,11 @@
   color: rgb(244 240 232 / 76%);
 }
 
+.home-page .city-note-copy .eyebrow-light,
+.home-page .about-intro .eyebrow-light {
+  color: #fff;
+}
+
 .home-page .hero-eyebrow {
   margin-bottom: 28px;
   font-size: 9px;
