@@ -1820,12 +1820,28 @@
 }
 
 .property-detail-page .detail-consultant-logo {
-  width: 60px;
-  height: 60px;
-  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
   border-radius: 50%;
   object-fit: cover;
-  background: var(--cal);
+  background: var(--areia);
+}
+
+.property-detail-page .detail-consultant-fallback {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  border: 1px solid rgb(15 42 48 / 12%);
+  border-radius: 50%;
+  background: var(--areia);
+  color: var(--mare);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .property-detail-page .detail-consultant-copy {

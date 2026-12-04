@@ -638,10 +638,25 @@ function createPropertyContactCard() {
   const contact = node("aside", "detail-contact-card");
   const identity = node("div", "detail-consultant");
   const logo = node("img", "detail-consultant-logo");
-  logo.src = "assets/logo-trans-128.webp";
   logo.alt = "Bira Lopes";
-  logo.width = 64;
-  logo.height = 64;
+  logo.width = 48;
+  logo.height = 48;
+  logo.loading = "lazy";
+  logo.decoding = "async";
+  logo.addEventListener(
+    "error",
+    () => {
+      console.warn(
+        "Não foi possível carregar a logo do consultor.",
+        logo.currentSrc || logo.src,
+      );
+      const fallback = node("span", "detail-consultant-fallback", "BL");
+      fallback.setAttribute("aria-hidden", "true");
+      logo.replaceWith(fallback);
+    },
+    { once: true },
+  );
+  logo.src = "/assets/logo-trans-64.webp";
   identity.append(
     logo,
     node("div", "detail-consultant-copy"),
