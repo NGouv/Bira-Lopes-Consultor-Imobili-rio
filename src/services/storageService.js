@@ -47,10 +47,32 @@ export async function createPublicVideoSignedUrl(path) {
   return data.signedUrl;
 }
 
-export async function uploadPropertyImage(propertyId, file) {
+export async function uploadPropertyImage(
+  propertyId,
+  file,
+  uploadId = crypto.randomUUID(),
+) {
   const extension = validateImageFile(file);
-  const path = `${propertyId}/${crypto.randomUUID()}.${extension}`;
+  if (
+    typeof uploadId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      uploadId,
+    )
+  ) {
+    throw new TypeError("O identificador do envio da imagem é inválido.");
+  }
+
+  const path = `${propertyId}/${uploadId}.${extension}`;
   const client = getAdminSupabaseClient();
+  const { data: existingImage, error: existingImageError } = await client
+    .from("empreendimento_imagens")
+    .select("id,empreendimento_id,storage_path,ordem,is_cover,created_at")
+    .eq("empreendimento_id", propertyId)
+    .eq("storage_path", path)
+    .maybeSingle();
+  if (existingImageError) throw existingImageError;
+  if (existingImage) return existingImage;
+
   const { error: uploadError } = await client.storage
     .from(BUCKET)
     .upload(path, file, { contentType: file.type, upsert: false });

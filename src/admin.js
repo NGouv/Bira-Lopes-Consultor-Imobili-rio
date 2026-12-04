@@ -23,7 +23,7 @@ import {
   uploadPropertyImage,
   uploadPropertyVideo,
 } from "./services/storageService.js";
-import { slugifyPropertyTitle } from "./services/validation.js";
+import { slugifyPropertyTitle, validateImageFile } from "./services/validation.js";
 
 const byId = (id) => document.getElementById(id);
 const loginPanel = byId("admin-login");
@@ -33,14 +33,32 @@ const propertyDialog = byId("property-dialog");
 const propertyForm = byId("property-form");
 const leadDialog = byId("lead-dialog");
 const loginForm = byId("login-form");
+const loginPassword = byId("login-password");
+const loginPasswordToggle = byId("login-password-toggle");
 
 let profile = null;
 let currentView = "dashboard";
 let propertyPage = 1;
 let leadPage = 1;
 let galleryRows = [];
+let pendingPropertyImages = [];
 let slugManuallyEdited = false;
+let isNewProperty = false;
+let deferPublicationUntilImagesUploaded = false;
 let busy = false;
+
+loginPasswordToggle.addEventListener("click", () => {
+  const isVisible = loginPassword.type === "text";
+  loginPassword.type = isVisible ? "password" : "text";
+  loginPasswordToggle.setAttribute("aria-pressed", String(!isVisible));
+  loginPasswordToggle.setAttribute(
+    "aria-label",
+    isVisible ? "Mostrar senha" : "Ocultar senha",
+  );
+  const [hiddenIcon, visibleIcon] = loginPasswordToggle.querySelectorAll("svg");
+  hiddenIcon.hidden = !isVisible;
+  visibleIcon.hidden = isVisible;
+});
 
 function element(tag, className = "", content = "") {
   const item = document.createElement(tag);
@@ -327,12 +345,87 @@ function setFormValue(name, value) {
   }
 }
 
+function renderPendingPropertyImages() {
+  const container = byId("property-pending-image-list");
+  const count = byId("property-image-count");
+  count.textContent = pendingPropertyImages.length
+    ? `${pendingPropertyImages.length} imagem(ns) selecionada(s) para envio.`
+    : "Nenhuma imagem selecionada.";
+  container.replaceChildren();
+
+  if (!pendingPropertyImages.length) {
+    container.append(element("p", "admin-empty-state", "As prévias das imagens selecionadas aparecerão aqui."));
+    return;
+  }
+
+  for (const [index, pending] of pendingPropertyImages.entries()) {
+    const card = element("article", "admin-image-card");
+    const preview = element("img");
+    preview.src = pending.previewUrl;
+    preview.alt = `Prévia da imagem ${index + 1}`;
+    preview.loading = "lazy";
+    card.append(preview);
+    card.append(
+      element(
+        "span",
+        "admin-status",
+        pending.uploadedImage
+          ? "Enviada — falta concluir"
+          : pending.isCover
+            ? "Principal"
+            : `Imagem ${index + 1}`,
+      ),
+    );
+
+    const actions = element("div", "admin-image-actions");
+    if (!pending.isCover) {
+      actions.append(
+        makeButton("Definir como principal", "admin-button admin-button-outline", () => {
+          for (const item of pendingPropertyImages) item.isCover = item === pending;
+          renderPendingPropertyImages();
+        }),
+      );
+    }
+    actions.append(
+      makeButton("Remover", "admin-button admin-button-danger", async () => {
+        try {
+          if (pending.uploadedImage) {
+            await deletePropertyImage(pending.uploadedImage);
+            await refreshGallery(propertyForm.elements.namedItem("id").value);
+          }
+          pendingPropertyImages = pendingPropertyImages.filter((item) => item !== pending);
+          URL.revokeObjectURL(pending.previewUrl);
+          renderPendingPropertyImages();
+          setEditorFeedback("Imagem removida.");
+        } catch (error) {
+          console.error("Falha ao remover imagem selecionada:", error);
+          setEditorFeedback(error.message, true);
+        }
+      }),
+    );
+    card.append(actions);
+    container.append(card);
+  }
+}
+
+function clearPendingPropertyImages() {
+  for (const pending of pendingPropertyImages) {
+    URL.revokeObjectURL(pending.previewUrl);
+  }
+  pendingPropertyImages = [];
+  renderPendingPropertyImages();
+}
+
 async function openPropertyEditor(id = null) {
+  clearPendingPropertyImages();
   propertyForm.reset();
   propertyForm.elements.namedItem("id").value = "";
   slugManuallyEdited = false;
+  galleryRows = [];
+  isNewProperty = !id;
+  deferPublicationUntilImagesUploaded = false;
   setEditorFeedback("");
-  byId("admin-gallery").hidden = true;
+  byId("property-saved-gallery").hidden = true;
   byId("property-delete-row").hidden = true;
   byId("property-image-list").replaceChildren();
   byId("property-dialog-title").textContent = id
@@ -356,7 +449,6 @@ async function openPropertyEditor(id = null) {
       }
       propertyForm.elements.namedItem("id").value = property.id;
       slugManuallyEdited = true;
-      byId("admin-gallery").hidden = false;
       byId("property-delete-row").hidden = false;
       propertyDialog.showModal();
       await refreshGallery(property.id);
@@ -375,6 +467,7 @@ async function refreshGallery(propertyId) {
   container.replaceChildren(element("p", "admin-empty-state", "Carregando imagens..."));
   const property = await getManagedProperty(propertyId);
   if (!property) throw new Error("O empreendimento não está mais disponível.");
+  byId("property-saved-gallery").hidden = false;
   byId("property-video-status").textContent = property.video_file_path
     ? "Um vídeo MP4 está cadastrado."
     : "Nenhum vídeo MP4 cadastrado.";
@@ -555,8 +648,13 @@ for (const button of document.querySelectorAll("[data-open-view]")) {
   button.addEventListener("click", () => activateView(button.dataset.openView));
 }
 for (const button of document.querySelectorAll("[data-close-dialog]")) {
-  button.addEventListener("click", () => button.closest("dialog").close());
+  button.addEventListener("click", () => {
+    const dialog = button.closest("dialog");
+    if (dialog === propertyDialog) clearPendingPropertyImages();
+    dialog.close();
+  });
 }
+propertyDialog.addEventListener("cancel", clearPendingPropertyImages);
 
 byId("new-property-button").addEventListener("click", () => openPropertyEditor());
 for (const button of document.querySelectorAll("[data-property-page]")) {
@@ -612,45 +710,102 @@ propertyForm.addEventListener("submit", async (event) => {
     reel_url: values.get("reel_url"),
   };
   const id = values.get("id") || null;
+  const shouldDeferPublication =
+    deferPublicationUntilImagesUploaded ||
+    (isNewProperty && pendingPropertyImages.length > 0 && property.status === "publicado");
+  if (shouldDeferPublication) property.status = "rascunho";
 
   setBusy(propertyForm, button, true);
-  setEditorFeedback("Salvando empreendimento...");
+  setEditorFeedback("Salvando imóvel...");
+  let stage = "save";
   try {
     const saved = await saveProperty(property, id);
     propertyForm.elements.namedItem("id").value = saved.id;
-    byId("admin-gallery").hidden = false;
     byId("property-delete-row").hidden = false;
     byId("property-dialog-title").textContent = "Editar empreendimento";
-    setEditorFeedback("Empreendimento salvo.");
-    propertyPage = 1;
-    if (!id) setNotice("Empreendimento cadastrado.");
-    try {
-      await refreshGallery(saved.id);
-    } catch (galleryError) {
-      console.error("Empreendimento salvo, mas a galeria não foi atualizada:", galleryError);
-      setEditorFeedback(
-        `Empreendimento salvo, mas não foi possível atualizar a galeria: ${galleryError.message}`,
-        true,
-      );
+    if (shouldDeferPublication) deferPublicationUntilImagesUploaded = true;
+
+    if (pendingPropertyImages.length) {
+      stage = "upload";
+      const total = pendingPropertyImages.length;
+      for (const [index, pending] of pendingPropertyImages.entries()) {
+        setEditorFeedback(`Enviando imagens (${index + 1} de ${total})...`);
+        if (!pending.uploadedImage) {
+          pending.uploadedImage = await uploadPropertyImage(
+            saved.id,
+            pending.file,
+            pending.uploadId,
+          );
+        }
+        if (pending.isCover) await setPropertyCover(pending.uploadedImage.id);
+      }
     }
+
+    if (deferPublicationUntilImagesUploaded) {
+      stage = "publish";
+      await updatePropertyStatus(saved.id, values.get("status"));
+      deferPublicationUntilImagesUploaded = false;
+      isNewProperty = false;
+    } else if (isNewProperty && values.get("status") === "publicado") {
+      isNewProperty = false;
+    }
+
+    const uploadedImages = pendingPropertyImages.length;
+    clearPendingPropertyImages();
+    stage = "refresh";
+    await refreshGallery(saved.id);
+    setEditorFeedback(
+      uploadedImages
+        ? "Imóvel salvo e imagens enviadas."
+        : "Imóvel salvo.",
+    );
+    propertyPage = 1;
+    if (!id) setNotice("Imóvel cadastrado.");
+
     try {
       await refreshPropertyList();
       await refreshDashboardCounts();
     } catch (refreshError) {
-      console.error("Empreendimento salvo, mas as listas não foram atualizadas:", refreshError);
+      console.error("Imóvel salvo, mas as listas não foram atualizadas:", refreshError);
       setNotice(
-        `Empreendimento salvo, mas a lista precisa ser atualizada: ${refreshError.message}`,
+        `Imóvel salvo, mas a lista precisa ser atualizada: ${refreshError.message}`,
         "error",
       );
     }
   } catch (error) {
-    console.error("Falha ao salvar empreendimento:", error);
-    setEditorFeedback(
-      error.message.includes("duplicate key")
-        ? "Este slug já está sendo usado. Escolha outro."
-        : error.message,
-      true,
-    );
+    console.error("Falha ao salvar imóvel:", error);
+    if (stage === "upload") {
+      const prefix = deferPublicationUntilImagesUploaded
+        ? "Imóvel mantido como rascunho. "
+        : "Dados do imóvel salvos. ";
+      setEditorFeedback(
+        `${prefix}Não foi possível concluir o envio das imagens: ${error.message} As imagens já enviadas foram preservadas; clique em Salvar imóvel para tentar novamente.`,
+        true,
+      );
+      renderPendingPropertyImages();
+      try {
+        await refreshGallery(propertyForm.elements.namedItem("id").value);
+      } catch (refreshError) {
+        console.error("Falha ao atualizar a galeria após erro no envio:", refreshError);
+      }
+    } else if (stage === "publish") {
+      setEditorFeedback(
+        `Imagens enviadas, mas não foi possível publicar o imóvel. Ele permanece como rascunho: ${error.message}`,
+        true,
+      );
+    } else if (stage === "refresh") {
+      setEditorFeedback(
+        `Imóvel salvo, mas não foi possível atualizar a galeria: ${error.message}`,
+        true,
+      );
+    } else {
+      setEditorFeedback(
+        error.message.includes("duplicate key")
+          ? "Este slug já está sendo usado. Escolha outro."
+          : error.message,
+        true,
+      );
+    }
   } finally {
     setBusy(propertyForm, button, false);
   }
@@ -662,30 +817,44 @@ async function refreshDashboardCounts() {
 }
 
 byId("property-images").addEventListener("change", async (event) => {
-  const propertyId = propertyForm.elements.namedItem("id").value;
   const files = Array.from(event.target.files ?? []);
-  if (!propertyId || files.length === 0) return;
   const input = event.target;
-  input.disabled = true;
-  setEditorFeedback(`Enviando ${files.length} imagem(ns)...`);
-  try {
-    for (const file of files) {
-      await uploadPropertyImage(propertyId, file);
-    }
-    await refreshGallery(propertyId);
-    setEditorFeedback("Imagens enviadas.");
-  } catch (error) {
-    console.error("Falha no envio de imagem:", error);
-    setEditorFeedback(error.message, true);
+  const errors = [];
+  for (const file of files) {
     try {
-      await refreshGallery(propertyId);
-    } catch (refreshError) {
-      console.error("Falha ao atualizar a galeria:", refreshError);
+      validateImageFile(file);
+      const alreadySelected = pendingPropertyImages.some(
+        (pending) =>
+          pending.file.name === file.name &&
+          pending.file.size === file.size &&
+          pending.file.lastModified === file.lastModified &&
+          pending.file.type === file.type,
+      );
+      if (alreadySelected) {
+        errors.push(`${file.name}: já foi selecionada.`);
+        continue;
+      }
+
+      pendingPropertyImages.push({
+        file,
+        uploadId: crypto.randomUUID(),
+        previewUrl: URL.createObjectURL(file),
+        isCover:
+          galleryRows.length === 0 &&
+          !pendingPropertyImages.some((pending) => pending.isCover),
+        uploadedImage: null,
+      });
+    } catch (error) {
+      errors.push(`${file.name}: ${error.message}`);
     }
-  } finally {
-    input.disabled = false;
-    input.value = "";
   }
+  renderPendingPropertyImages();
+  if (errors.length) {
+    setEditorFeedback(`Algumas imagens não foram adicionadas: ${errors.join(" ")}`, true);
+  } else if (files.length) {
+    setEditorFeedback("Prévia das imagens pronta. Elas serão enviadas ao salvar o imóvel.");
+  }
+  input.value = "";
 });
 
 byId("property-video").addEventListener("change", async (event) => {

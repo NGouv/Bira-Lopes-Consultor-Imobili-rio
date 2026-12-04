@@ -1807,6 +1807,48 @@ h2 em {
   margin-bottom: 9px;
 }
 
+.login-password-field {
+  position: relative;
+}
+
+.admin-login-card .login-password-field input {
+  padding-right: 48px;
+  margin-bottom: 9px;
+}
+
+.login-password-toggle {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.login-password-toggle:hover {
+  color: var(--petrol);
+}
+
+.login-password-toggle:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: -3px;
+}
+
+.login-password-toggle svg {
+  width: 19px;
+  height: 19px;
+}
+
+.login-password-toggle svg[hidden] {
+  display: none;
+}
+
 .admin-editor-form textarea {
   min-height: 88px;
   resize: vertical;
@@ -2110,6 +2152,12 @@ h2 em {
   padding: 8px;
   border: 1px dashed rgb(16 45 58 / 30%);
   background: white;
+}
+
+.admin-image-count {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 10px;
 }
 
 .admin-image-grid {

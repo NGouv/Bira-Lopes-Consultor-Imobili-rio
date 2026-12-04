@@ -59,7 +59,25 @@
           <label for="login-email">E-mail</label>
           <input id="login-email" name="email" type="email" autocomplete="username" required />
           <label for="login-password">Senha</label>
-          <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+          <div class="login-password-field">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+            <button
+              class="login-password-toggle"
+              id="login-password-toggle"
+              type="button"
+              aria-label="Mostrar senha"
+              aria-pressed="false"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" hidden>
+                <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" />
+                <path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a14.8 14.8 0 0 1-3.1 3.8M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7a10.7 10.7 0 0 0 4-.8" />
+              </svg>
+            </button>
+          </div>
           <button class="admin-button admin-button-primary" id="login-submit" type="submit">Entrar</button>
         </form>
         <a class="admin-back-link" href="/">Voltar ao site</a>
@@ -207,31 +225,35 @@
           <label class="admin-check"><input name="destaque" type="checkbox" /> Exibir como destaque</label>
           <label class="admin-check"><input name="video_ativo" type="checkbox" /> Exibir vídeo do YouTube no site</label>
         </div>
-        <p class="admin-form-feedback" id="property-form-feedback" role="status" aria-live="polite"></p>
-        <div class="admin-form-actions">
-          <button class="admin-button admin-button-outline" data-close-dialog type="button">Cancelar</button>
-          <button class="admin-button admin-button-primary" id="save-property-button" type="submit">Salvar empreendimento</button>
-        </div>
-
-        <section class="admin-gallery" id="admin-gallery" hidden>
+        <section class="admin-gallery" id="admin-gallery">
           <div class="admin-panel-heading">
             <div>
               <p class="eyebrow"><span></span> Mídia</p>
-              <h3>Imagens do empreendimento</h3>
+              <h3>Imagens do imóvel</h3>
             </div>
           </div>
           <label class="admin-upload">Adicionar imagens (JPEG, PNG, WebP ou AVIF, até 10 MB cada)
             <input id="property-images" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple />
           </label>
-          <div class="admin-image-grid" id="property-image-list"></div>
-          <label class="admin-upload">Enviar vídeo MP4 direto (até 50 MB)
-            <input id="property-video" type="file" accept="video/mp4,.mp4" />
-          </label>
-          <div class="admin-video-controls">
-            <p class="admin-empty-state" id="property-video-status">Nenhum vídeo MP4 cadastrado.</p>
-            <button class="admin-button admin-button-outline" id="remove-property-video-button" type="button" hidden>Remover vídeo MP4</button>
+          <p class="admin-image-count" id="property-image-count" aria-live="polite">Nenhuma imagem selecionada.</p>
+          <div class="admin-image-grid" id="property-pending-image-list"></div>
+          <div id="property-saved-gallery" hidden>
+            <div class="admin-image-grid" id="property-image-list"></div>
+            <label class="admin-upload">Enviar vídeo MP4 direto (até 50 MB)
+              <input id="property-video" type="file" accept="video/mp4,.mp4" />
+            </label>
+            <div class="admin-video-controls">
+              <p class="admin-empty-state" id="property-video-status">Nenhum vídeo MP4 cadastrado.</p>
+              <button class="admin-button admin-button-outline" id="remove-property-video-button" type="button" hidden>Remover vídeo MP4</button>
+            </div>
           </div>
         </section>
+
+        <p class="admin-form-feedback" id="property-form-feedback" role="status" aria-live="polite"></p>
+        <div class="admin-form-actions">
+          <button class="admin-button admin-button-outline" data-close-dialog type="button">Cancelar</button>
+          <button class="admin-button admin-button-primary" id="save-property-button" type="submit">Salvar imóvel</button>
+        </div>
 
         <div class="admin-delete-row" id="property-delete-row" hidden>
           <button class="admin-button admin-button-danger" id="delete-property-button" type="button">Excluir definitivamente</button>
