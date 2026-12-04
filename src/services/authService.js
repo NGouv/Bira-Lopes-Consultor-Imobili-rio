@@ -1,4 +1,4 @@
-import { getSupabaseClient } from "../config/supabaseClient.js";
+import { getAdminSupabaseClient } from "../config/supabaseClient.js";
 
 async function clearUnverifiedSession(client, reason) {
   const { error: signOutError } = await client.auth.signOut();
@@ -16,7 +16,7 @@ export async function signInAdmin(email, password) {
     throw new TypeError("Informe e-mail e senha.");
   }
 
-  const client = getSupabaseClient();
+  const client = getAdminSupabaseClient();
   const { data: authData, error: authError } = await client.auth.signInWithPassword({
     email: email.trim(),
     password,
@@ -44,12 +44,12 @@ export async function signInAdmin(email, password) {
 }
 
 export async function signOutAdmin() {
-  const { error } = await getSupabaseClient().auth.signOut();
+  const { error } = await getAdminSupabaseClient().auth.signOut();
   if (error) throw error;
 }
 
 export async function getAdminProfile() {
-  const client = getSupabaseClient();
+  const client = getAdminSupabaseClient();
   const { data: authData, error: authError } = await client.auth.getUser();
 
   if (authError) throw authError;

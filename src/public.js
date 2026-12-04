@@ -5,8 +5,8 @@ import {
   readCatalogPage,
 } from "./services/catalogPagination.js";
 import {
-  createImageSignedUrls,
-  createVideoSignedUrl,
+  createPublicImageSignedUrls,
+  createPublicVideoSignedUrl,
 } from "./services/storageService.js";
 import { submitLead } from "./services/leadService.js";
 import { montarGaleria } from "./galeria-mosaico.js";
@@ -459,7 +459,7 @@ async function loadCatalog(
     const covers = result.data
       .filter((property) => property.cover_storage_path)
       .map((property) => property.cover_storage_path);
-    const signed = await createImageSignedUrls(covers);
+    const signed = await createPublicImageSignedUrls(covers);
     const signedByPath = new Map(signed.map((item) => [item.path, item.signedUrl]));
 
     propertyTrack.replaceChildren();
@@ -917,7 +917,7 @@ async function showPropertyDetail() {
     const paths = (activeProperty.empreendimento_imagens ?? [])
       .sort((a, b) => a.ordem - b.ordem)
       .map((image) => image.storage_path);
-    const signed = await createImageSignedUrls(paths);
+    const signed = await createPublicImageSignedUrls(paths);
     const signedByPath = new Map(signed.map((item) => [item.path, item.signedUrl]));
     const galleryImages = (activeProperty.empreendimento_imagens ?? [])
       .sort((a, b) => a.ordem - b.ordem)
@@ -925,7 +925,7 @@ async function showPropertyDetail() {
       .filter((image) => image.url);
     activeProperty.gallery = galleryImages;
     if (activeProperty.video_file_path) {
-      activeProperty.video_file_url = await createVideoSignedUrl(activeProperty.video_file_path);
+      activeProperty.video_file_url = await createPublicVideoSignedUrl(activeProperty.video_file_path);
     }
 
     renderPropertyDetail();

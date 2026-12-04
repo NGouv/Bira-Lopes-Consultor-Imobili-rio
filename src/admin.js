@@ -1,4 +1,4 @@
-import { getSupabaseClient } from "./config/supabaseClient.js";
+import { getAdminSupabaseClient } from "./config/supabaseClient.js";
 import {
   getDashboardSummary,
   getManagedProperty,
@@ -14,7 +14,7 @@ import {
   signOutAdmin,
 } from "./services/authService.js";
 import {
-  createImageSignedUrls,
+  createAdminImageSignedUrls,
   deletePropertyVideo,
   deletePropertyImage,
   deletePropertyWithImages,
@@ -380,7 +380,7 @@ async function refreshGallery(propertyId) {
     : "Nenhum vídeo MP4 cadastrado.";
   byId("remove-property-video-button").hidden = !property.video_file_path;
   galleryRows = [...(property.empreendimento_imagens ?? [])].sort((a, b) => a.ordem - b.ordem);
-  const signed = await createImageSignedUrls(galleryRows.map((image) => image.storage_path));
+  const signed = await createAdminImageSignedUrls(galleryRows.map((image) => image.storage_path));
   const urls = new Map(signed.map((item) => [item.path, item.signedUrl]));
   container.replaceChildren();
 
@@ -769,11 +769,11 @@ byId("delete-property-button").addEventListener("click", () => runAction(async (
   setNotice("Empreendimento e mídias excluídos.");
 }));
 
-getSupabaseClientSafe();
+initializeAdminAuth();
 
-function getSupabaseClientSafe() {
+function initializeAdminAuth() {
   try {
-    const client = getSupabaseClient();
+    const client = getAdminSupabaseClient();
     client.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
         queueMicrotask(() => {

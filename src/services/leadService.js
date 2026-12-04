@@ -1,4 +1,4 @@
-import { getSupabaseClient } from "../config/supabaseClient.js";
+import { getPublicSupabaseClient } from "../config/supabaseClient.js";
 import { validateLead } from "./validation.js";
 
 export async function submitLead(input, turnstileToken, honeypot = "") {
@@ -7,7 +7,7 @@ export async function submitLead(input, turnstileToken, honeypot = "") {
     throw new Error("Conclua a verificação de segurança antes de enviar.");
   }
 
-  const { data, error } = await getSupabaseClient().functions.invoke("submit-lead", {
+  const { data, error } = await getPublicSupabaseClient().functions.invoke("submit-lead", {
     body: { lead, turnstileToken, honeypot },
   });
 

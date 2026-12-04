@@ -1,4 +1,4 @@
-import { getSupabaseClient } from "../config/supabaseClient.js";
+import { getPublicSupabaseClient } from "../config/supabaseClient.js";
 import { validatePropertySlug } from "./validation.js";
 
 const PAGE_SIZE_DEFAULT = 9;
@@ -39,7 +39,7 @@ export async function getPublishedProperties({ page = 1, pageSize = PAGE_SIZE_DE
     throw new RangeError(`O tamanho da página deve estar entre 1 e ${PAGE_SIZE_MAX}.`);
   }
 
-  const client = getSupabaseClient();
+  const client = getPublicSupabaseClient();
   const from = (page - 1) * pageSize;
   const { data, error, count } = await client
     .from("empreendimentos")
@@ -92,7 +92,7 @@ export async function getPublishedProperties({ page = 1, pageSize = PAGE_SIZE_DE
 export async function getPublishedPropertyBySlug(slug) {
   validatePropertySlug(slug);
 
-  const { data, error } = await getSupabaseClient()
+  const { data, error } = await getPublicSupabaseClient()
     .from("empreendimentos")
     .select(`${PROPERTY_COLUMNS},empreendimento_imagens(id,storage_path,ordem,is_cover)`)
     .eq("slug", slug)

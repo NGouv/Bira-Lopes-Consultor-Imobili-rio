@@ -1,17 +1,20 @@
-import { getSupabaseClient } from "../config/supabaseClient.js";
+import {
+  getAdminSupabaseClient,
+  getPublicSupabaseClient,
+} from "../config/supabaseClient.js";
 import { validateImageFile, validateVideoFile } from "./validation.js";
 
 const BUCKET = "empreendimento-imagens";
 const VIDEO_BUCKET = "empreendimento-videos";
 const SIGNED_URL_TTL_SECONDS = 300;
 
-export async function createImageSignedUrls(paths) {
+async function createImageSignedUrls(client, paths) {
   if (!Array.isArray(paths) || paths.some((path) => typeof path !== "string")) {
     throw new TypeError("Os caminhos das imagens são inválidos.");
   }
   if (paths.length === 0) return [];
 
-  const { data, error } = await getSupabaseClient()
+  const { data, error } = await client
     .storage.from(BUCKET)
     .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
 
@@ -23,12 +26,20 @@ export async function createImageSignedUrls(paths) {
   return data.map(({ path, signedUrl }) => ({ path, signedUrl }));
 }
 
-export async function createVideoSignedUrl(path) {
+export function createPublicImageSignedUrls(paths) {
+  return createImageSignedUrls(getPublicSupabaseClient(), paths);
+}
+
+export function createAdminImageSignedUrls(paths) {
+  return createImageSignedUrls(getAdminSupabaseClient(), paths);
+}
+
+export async function createPublicVideoSignedUrl(path) {
   if (typeof path !== "string" || !path) {
     throw new TypeError("O caminho do vídeo é inválido.");
   }
 
-  const { data, error } = await getSupabaseClient()
+  const { data, error } = await getPublicSupabaseClient()
     .storage.from(VIDEO_BUCKET)
     .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
   if (error) throw error;
@@ -39,7 +50,7 @@ export async function createVideoSignedUrl(path) {
 export async function uploadPropertyImage(propertyId, file) {
   const extension = validateImageFile(file);
   const path = `${propertyId}/${crypto.randomUUID()}.${extension}`;
-  const client = getSupabaseClient();
+  const client = getAdminSupabaseClient();
   const { error: uploadError } = await client.storage
     .from(BUCKET)
     .upload(path, file, { contentType: file.type, upsert: false });
@@ -93,7 +104,7 @@ export async function uploadPropertyImage(propertyId, file) {
 export async function uploadPropertyVideo(propertyId, file) {
   validateVideoFile(file);
   const path = `${propertyId}/videos/${crypto.randomUUID()}.mp4`;
-  const client = getSupabaseClient();
+  const client = getAdminSupabaseClient();
   const { data: current, error: currentError } = await client
     .from("empreendimentos")
     .select("video_file_path")
@@ -132,7 +143,7 @@ export async function uploadPropertyVideo(propertyId, file) {
 }
 
 export async function deletePropertyVideo(propertyId) {
-  const client = getSupabaseClient();
+  const client = getAdminSupabaseClient();
   const { data: property, error: readError } = await client
     .from("empreendimentos")
     .select("video_file_path")
@@ -174,7 +185,7 @@ export async function deletePropertyImage(image) {
     throw new TypeError("Os dados da imagem são inválidos.");
   }
 
-  const client = getSupabaseClient();
+  const client = getAdminSupabaseClient();
   const bucket = client.storage.from(BUCKET);
   const { data: backup, error: downloadError } = await bucket.download(image.storage_path);
   if (downloadError) throw downloadError;
@@ -205,14 +216,14 @@ export async function deletePropertyImage(image) {
 }
 
 export async function setPropertyCover(imageId) {
-  const { error } = await getSupabaseClient().rpc("set_empreendimento_cover", {
+  const { error } = await getAdminSupabaseClient().rpc("set_empreendimento_cover", {
     p_image_id: imageId,
   });
   if (error) throw error;
 }
 
 export async function reorderPropertyImages(propertyId, imageIds) {
-  const { error } = await getSupabaseClient().rpc("reorder_empreendimento_images", {
+  const { error } = await getAdminSupabaseClient().rpc("reorder_empreendimento_images", {
     p_empreendimento_id: propertyId,
     p_image_ids: imageIds,
   });
@@ -220,7 +231,7 @@ export async function reorderPropertyImages(propertyId, imageIds) {
 }
 
 export async function deletePropertyWithImages(propertyId) {
-  const client = getSupabaseClient();
+  const client = getAdminSupabaseClient();
   const [{ data: images, error: listError }, { data: property, error: propertyReadError }] =
     await Promise.all([
       client

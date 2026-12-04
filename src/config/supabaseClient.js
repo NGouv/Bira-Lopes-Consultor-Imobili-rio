@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
-let supabaseClient;
+let publicSupabaseClient;
+let adminSupabaseClient;
 
 function resolveSupabaseConfig() {
   const env = import.meta.env ?? {};
@@ -17,9 +18,7 @@ function resolveSupabaseConfig() {
   return { url, anonKey };
 }
 
-export function getSupabaseClient() {
-  if (supabaseClient) return supabaseClient;
-
+function createSupabaseClient(auth) {
   const { url, anonKey } = resolveSupabaseConfig();
 
   let projectUrl;
@@ -33,13 +32,27 @@ export function getSupabaseClient() {
     throw new Error("VITE_SUPABASE_URL precisa usar HTTP ou HTTPS.");
   }
 
-  supabaseClient = createClient(projectUrl.origin, anonKey, {
-    auth: {
+  return createClient(projectUrl.origin, anonKey, { auth });
+}
+
+export function getPublicSupabaseClient() {
+  if (!publicSupabaseClient) {
+    publicSupabaseClient = createSupabaseClient({
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      persistSession: false,
+    });
+  }
+  return publicSupabaseClient;
+}
+
+export function getAdminSupabaseClient() {
+  if (!adminSupabaseClient) {
+    adminSupabaseClient = createSupabaseClient({
       autoRefreshToken: true,
       detectSessionInUrl: true,
       persistSession: true,
-    },
-  });
-
-  return supabaseClient;
+    });
+  }
+  return adminSupabaseClient;
 }

@@ -1,10 +1,10 @@
-import { getSupabaseClient } from "../config/supabaseClient.js";
+import { getAdminSupabaseClient } from "../config/supabaseClient.js";
 import { validateProperty } from "./validation.js";
 
 const ADMIN_PAGE_SIZE = 25;
 
 export async function getDashboardSummary({ includeLeads }) {
-  const client = getSupabaseClient();
+  const client = getAdminSupabaseClient();
   const [published, drafts] = await Promise.all([
     client
       .from("empreendimentos")
@@ -54,7 +54,7 @@ export async function listManagedProperties({ page = 1 } = {}) {
   }
 
   const from = (page - 1) * ADMIN_PAGE_SIZE;
-  const { data, error, count } = await getSupabaseClient()
+  const { data, error, count } = await getAdminSupabaseClient()
     .from("empreendimentos")
     .select("id,titulo,slug,finalidade,status,bairro,cidade,preco,destaque,created_at", {
       count: "exact",
@@ -67,7 +67,7 @@ export async function listManagedProperties({ page = 1 } = {}) {
 }
 
 export async function getManagedProperty(id) {
-  const { data, error } = await getSupabaseClient()
+  const { data, error } = await getAdminSupabaseClient()
     .from("empreendimentos")
     .select("*,empreendimento_imagens(id,storage_path,ordem,is_cover,created_at)")
     .eq("id", id)
@@ -78,7 +78,7 @@ export async function getManagedProperty(id) {
 
 export async function saveProperty(input, id = null) {
   const property = validateProperty(input);
-  const client = getSupabaseClient();
+  const client = getAdminSupabaseClient();
   const query = id
     ? client.from("empreendimentos").update(property).eq("id", id)
     : client.from("empreendimentos").insert(property);
@@ -91,7 +91,7 @@ export async function updatePropertyStatus(id, status) {
   if (!["rascunho", "publicado", "arquivado"].includes(status)) {
     throw new TypeError("O status do empreendimento é inválido.");
   }
-  const { error } = await getSupabaseClient()
+  const { error } = await getAdminSupabaseClient()
     .from("empreendimentos")
     .update({ status })
     .eq("id", id);
@@ -104,7 +104,7 @@ export async function listLeads({ page = 1 } = {}) {
   }
 
   const from = (page - 1) * ADMIN_PAGE_SIZE;
-  const { data, error, count } = await getSupabaseClient()
+  const { data, error, count } = await getAdminSupabaseClient()
     .from("leads")
     .select(
       "id,nome,email,telefone,mensagem,tipo_interesse,empreendimento_id,utm_source,utm_medium,utm_campaign,utm_content,landing_page,referrer,status,created_at,empreendimentos(titulo,slug)",
@@ -121,7 +121,7 @@ export async function updateLeadStatus(id, status) {
   if (!["novo", "contatado", "qualificado", "convertido", "arquivado"].includes(status)) {
     throw new TypeError("O status do lead é inválido.");
   }
-  const { error } = await getSupabaseClient()
+  const { error } = await getAdminSupabaseClient()
     .from("leads")
     .update({ status })
     .eq("id", id);
