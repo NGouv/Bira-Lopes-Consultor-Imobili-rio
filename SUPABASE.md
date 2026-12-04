@@ -9,6 +9,7 @@
 - As migrations em `supabase/migrations/` incluem o schema inicial, o bucket privado e as regras/RPCs auxiliares da aplicação.
 - `supabase/functions/submit-lead/` é o único caminho público para gravar leads. Ele verifica Turnstile, limita requisições e usa a chave administrativa apenas no servidor da Edge Function.
 - Vite gera `index.html`, `imovel.html` e `admin.html` no diretório `dist`.
+- `vercel.json` habilita `cleanUrls`: a Vercel serve as páginas nas rotas `/`, `/imovel` e `/admin` e redireciona os endereços `.html` antigos para as URLs sem extensão.
 
 ## Dados e segurança
 
@@ -129,15 +130,15 @@ As páginas públicas mostram estado de erro sem configuração; o painel inform
 1. Em **Project Settings → Environment Variables**, configure `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e `VITE_TURNSTILE_SITE_KEY` em cada ambiente de destino.
 2. Defina `npm run build` e `dist` como comando de build e diretório de saída. As três entradas HTML estão na raiz.
 3. Depois de aplicar migrations e publicar/deploy da Edge Function, inclua a origem real do site em `LEAD_ALLOWED_ORIGINS`.
-4. Teste o deploy preview antes de produção. O painel é protegido por Auth e RLS; não trate `noindex` ou a URL `admin.html` como controle de acesso.
+4. Teste o deploy preview antes de produção. O painel é protegido por Auth e RLS; não trate `noindex` ou a URL `/admin` como controle de acesso.
 
 ## Checklist de validação após configurar o projeto
 
 1. No projeto `yzupsiwriqhfbgbutbai`, confira o histórico e o schema remoto antes de aplicar migrations. Se o schema estiver vazio, revise `supabase db push --dry-run`, faça backup e aplique apenas após autorização. Se houver divergência, não force nem apague objetos: prepare uma migration de transição.
 2. No **Storage**, confirme que `empreendimento-imagens` existe como privado, com limite de 10 MiB e tipos JPEG, PNG, WebP e AVIF, e que `empreendimento-videos` existe como privado, com limite de 50 MiB e tipo MP4. Confirme as policies criadas pelas migrations 002 e 20261204000100.
-3. Crie o primeiro usuário em **Authentication → Users**, insira seu perfil `admin` pelo SQL Editor (passos acima) e entre em `admin.html`. Verifique que um usuário sem perfil autorizado é recusado e que não há cadastro público pelo painel.
+3. Crie o primeiro usuário em **Authentication → Users**, insira seu perfil `admin` pelo SQL Editor (passos acima) e entre em `/admin`. Verifique que um usuário sem perfil autorizado é recusado e que não há cadastro público pelo painel.
 4. No painel, cadastre um empreendimento como rascunho, edite os campos, envie imagens, defina capa e ordene a galeria. Confirme que o visitante não o encontra enquanto estiver em rascunho.
-5. Publique o empreendimento e confirme que aparece no catálogo e em `imovel.html?slug=<slug>`, com imagens assinadas e vídeo apenas quando habilitado. Edite-o, despublique-o e confirme que deixa de aparecer; arquive-o e confirme que continua preservado no painel.
+5. Publique o empreendimento e confirme que aparece no catálogo e em `/imovel?slug=<slug>`, com imagens assinadas e vídeo apenas quando habilitado. Edite-o, despublique-o e confirme que deixa de aparecer; arquive-o e confirme que continua preservado no painel.
 6. Configure o widget Turnstile, seus domínios permitidos e os secrets server-side documentados; implante `submit-lead` apenas após revisar a função e as origens. Envie um contato de teste não pessoal pelo formulário, confira a confirmação, e verifique no painel os dados de origem, UTMs e empreendimento.
 7. Como administrador, abra os detalhes do lead, atualize sua situação e teste o link de WhatsApp. Como visitante/anon, confirme que a consulta direta à tabela `leads` é negada. Um usuário com perfil `editor` deve ser recusado no painel e não pode gerenciar catálogo, leads ou perfis.
 

@@ -81,7 +81,7 @@ function updateMetaContent(selector, attribute, key, content) {
 
 function updatePropertyMetadata(property, requestedSlug) {
   const slug = property.slug || requestedSlug;
-  const canonicalUrl = new URL("/imovel.html", SITE_ORIGIN);
+  const canonicalUrl = new URL("/imovel", SITE_ORIGIN);
   canonicalUrl.searchParams.set("slug", slug);
   const canonical = document.head.querySelector('link[rel="canonical"]') ||
     document.head.appendChild(document.createElement("link"));
@@ -288,7 +288,7 @@ function Pagination({ currentPage, totalPages, onPageChange }) {
 }
 
 function propertyDetailUrl(property) {
-  const url = new URL("imovel.html", window.location.href);
+  const url = new URL("/imovel", window.location.origin);
   url.searchParams.set("slug", property.slug);
   if (catalogPage > 1) url.searchParams.set("pagina", String(catalogPage));
   return url.href;
@@ -557,7 +557,7 @@ function appendDetailFeatures(container, property) {
 
 function createDetailBackLink() {
   const back = node("a", "detail-back-link", "← Voltar aos imóveis");
-  const url = new URL("index.html", window.location.href);
+  const url = new URL("/", window.location.origin);
   const page = new URLSearchParams(window.location.search).get("pagina");
   if (page && Number.isSafeInteger(Number(page)) && Number(page) > 1) {
     url.searchParams.set("pagina", page);

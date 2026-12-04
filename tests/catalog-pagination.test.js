@@ -22,10 +22,11 @@ test("shows nearby page numbers with ellipses for large catalogs", () => {
 
 test("updates the page query while retaining attribution and section anchors", () => {
   const secondPage = catalogUrlForPage(
-    "https://example.test/index.html?utm_source=site#contato",
+    "https://example.test/?utm_source=site#contato",
     2,
   );
   assert.equal(secondPage.searchParams.get("pagina"), "2");
+  assert.equal(secondPage.pathname, "/");
   assert.equal(secondPage.searchParams.get("utm_source"), "site");
   assert.equal(secondPage.hash, "#contato");
 
