@@ -2023,3 +2023,111 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.home-page .properties .page-width {
+  width: min(1040px, calc(100% - 48px));
+}
+
+.home-page .property-track,
+.home-page .property-track[data-card-count="1"],
+.home-page .property-track[data-card-count="2"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-content: start;
+  gap: 24px;
+}
+
+.home-page .property-card,
+.home-page .property-track[data-card-count="1"] .property-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgb(15 42 48 / 12%);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgb(15 42 48 / 7%);
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease,
+    transform 200ms ease;
+}
+
+.home-page .property-track[data-card-count="1"] .property-card {
+  grid-template-columns: none;
+  grid-template-rows: none;
+}
+
+.home-page .property-track[data-card-count="1"] .property-card-link {
+  display: block;
+}
+
+.home-page .property-track[data-card-count="1"] .property-photo-wrap {
+  grid-row: auto;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+.home-page .property-card:first-child .property-photo-wrap {
+  height: 200px;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+.home-page .property-track[data-card-count="1"] .property-copy {
+  padding: 16px 18px 0;
+}
+
+.home-page .property-track[data-card-count="1"] .property-copy h3 {
+  font-size: clamp(22px, 2vw, 27px);
+}
+
+.home-page .property-card:hover {
+  border-color: rgb(15 42 48 / 22%);
+  box-shadow: 0 12px 28px rgb(15 42 48 / 14%);
+  transform: translateY(-3px);
+}
+
+.home-page .property-photo-count {
+  gap: 5px;
+}
+
+.home-page .property-interest-link {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  margin: 0 0 4px;
+  color: var(--mare);
+  font-size: 13px;
+  font-weight: 600;
+  transition: color 160ms ease;
+}
+
+.home-page .property-interest-link:hover {
+  color: var(--latao-escuro);
+}
+
+.home-page .property-interest-link:focus-visible {
+  outline: 2px solid var(--latao);
+  outline-offset: 3px;
+}
+
+@media (max-width: 1020px) {
+  .home-page .property-track,
+  .home-page .property-track[data-card-count="1"],
+  .home-page .property-track[data-card-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .home-page .properties .page-width {
+    width: calc(100% - 36px);
+  }
+
+  .home-page .property-track,
+  .home-page .property-track[data-card-count="1"],
+  .home-page .property-track[data-card-count="2"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}

@@ -355,13 +355,13 @@ function PropertyCard({ property, coverUrl, imageCount }) {
     ? Number(imageCount)
     : 0;
   const imageBadge = node("span", "property-photo-count");
+  imageBadge.setAttribute(
+    "aria-label",
+    `${numericImageCount} ${numericImageCount === 1 ? "foto" : "fotos"}`,
+  );
   imageBadge.append(
     propertyIcon("image"),
-    node(
-      "span",
-      "",
-      `${numericImageCount} ${numericImageCount === 1 ? "foto" : "fotos"}`,
-    ),
+    node("span", "", String(numericImageCount)),
   );
 
   const favoriteButton = createFavoriteButton(property, "property-favorite");
@@ -384,13 +384,18 @@ function PropertyCard({ property, coverUrl, imageCount }) {
   copy.append(heading);
   const featureDetails = node("div", "property-card-details");
   appendPropertyFeatures(featureDetails, property);
-  if (featureDetails.childElementCount) {
-    copy.append(
-      node("hr", "property-card-divider"),
-      featureDetails,
-      node("hr", "property-card-divider"),
-    );
-  }
+  copy.append(
+    node("hr", "property-card-divider"),
+    featureDetails,
+    node("hr", "property-card-divider"),
+  );
+  const interestLink = createPropertyWhatsAppLink(
+    "Tenho interesse ↗",
+    propertyMessage(property),
+    "property-interest-link",
+  );
+  interestLink.dataset.analyticsPosition = "property_catalog";
+  copy.append(interestLink);
 
   const bottom = node("div", "property-bottom");
   bottom.append(
