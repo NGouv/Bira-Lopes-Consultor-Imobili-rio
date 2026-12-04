@@ -224,6 +224,13 @@
             <input id="property-images" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple />
           </label>
           <div class="admin-image-grid" id="property-image-list"></div>
+          <label class="admin-upload">Enviar vídeo MP4 direto (até 50 MB)
+            <input id="property-video" type="file" accept="video/mp4,.mp4" />
+          </label>
+          <div class="admin-video-controls">
+            <p class="admin-empty-state" id="property-video-status">Nenhum vídeo MP4 cadastrado.</p>
+            <button class="admin-button admin-button-outline" id="remove-property-video-button" type="button" hidden>Remover vídeo MP4</button>
+          </div>
         </section>
 
         <div class="admin-delete-row" id="property-delete-row" hidden>

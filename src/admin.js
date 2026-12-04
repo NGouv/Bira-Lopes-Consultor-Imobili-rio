@@ -15,11 +15,13 @@ import {
 } from "./services/authService.js";
 import {
   createImageSignedUrls,
+  deletePropertyVideo,
   deletePropertyImage,
   deletePropertyWithImages,
   reorderPropertyImages,
   setPropertyCover,
   uploadPropertyImage,
+  uploadPropertyVideo,
 } from "./services/storageService.js";
 import { slugifyPropertyTitle } from "./services/validation.js";
 
@@ -373,6 +375,10 @@ async function refreshGallery(propertyId) {
   container.replaceChildren(element("p", "admin-empty-state", "Carregando imagens..."));
   const property = await getManagedProperty(propertyId);
   if (!property) throw new Error("O empreendimento não está mais disponível.");
+  byId("property-video-status").textContent = property.video_file_path
+    ? "Um vídeo MP4 está cadastrado."
+    : "Nenhum vídeo MP4 cadastrado.";
+  byId("remove-property-video-button").hidden = !property.video_file_path;
   galleryRows = [...(property.empreendimento_imagens ?? [])].sort((a, b) => a.ordem - b.ordem);
   const signed = await createImageSignedUrls(galleryRows.map((image) => image.storage_path));
   const urls = new Map(signed.map((item) => [item.path, item.signedUrl]));
@@ -682,12 +688,76 @@ byId("property-images").addEventListener("change", async (event) => {
   }
 });
 
+byId("property-video").addEventListener("change", async (event) => {
+  const propertyId = propertyForm.elements.namedItem("id").value;
+  const input = event.target;
+  const file = input.files?.[0];
+  if (!propertyId || !file) return;
+  input.disabled = true;
+  setEditorFeedback("Enviando vídeo MP4...");
+  try {
+    const result = await uploadPropertyVideo(propertyId, file);
+    try {
+      await refreshGallery(propertyId);
+    } catch (refreshError) {
+      console.error("Vídeo enviado, mas a galeria não foi atualizada:", refreshError);
+      setEditorFeedback(
+        `Vídeo enviado, mas não foi possível atualizar o painel: ${refreshError.message}`,
+        true,
+      );
+      return;
+    }
+    if (result.cleanupError) {
+      console.error("Vídeo enviado, mas o arquivo anterior não foi removido:", result.cleanupError);
+      setEditorFeedback(
+        `Vídeo enviado, mas não foi possível remover o arquivo anterior: ${result.cleanupError.message}`,
+        true,
+      );
+    } else {
+      setEditorFeedback("Vídeo MP4 enviado.");
+    }
+  } catch (error) {
+    console.error("Falha no envio do vídeo:", error);
+    setEditorFeedback(error.message, true);
+  } finally {
+    input.disabled = false;
+    input.value = "";
+  }
+});
+
+byId("remove-property-video-button").addEventListener("click", async () => {
+  const propertyId = propertyForm.elements.namedItem("id").value;
+  if (!propertyId || !window.confirm("Remover o vídeo MP4 deste empreendimento?")) return;
+  const button = byId("remove-property-video-button");
+  button.disabled = true;
+  setEditorFeedback("Removendo vídeo MP4...");
+  try {
+    await deletePropertyVideo(propertyId);
+    try {
+      await refreshGallery(propertyId);
+    } catch (refreshError) {
+      console.error("Vídeo removido, mas a galeria não foi atualizada:", refreshError);
+      setEditorFeedback(
+        `Vídeo removido, mas não foi possível atualizar o painel: ${refreshError.message}`,
+        true,
+      );
+      return;
+    }
+    setEditorFeedback("Vídeo MP4 removido.");
+  } catch (error) {
+    console.error("Falha ao remover o vídeo:", error);
+    setEditorFeedback(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 byId("delete-property-button").addEventListener("click", () => runAction(async () => {
   const id = propertyForm.elements.namedItem("id").value;
   const title = propertyForm.elements.namedItem("titulo").value;
   if (
     !window.confirm(
-      `Excluir definitivamente "${title}" e todas as imagens? Esta ação não pode ser desfeita.`,
+      `Excluir definitivamente "${title}" e todas as mídias? Esta ação não pode ser desfeita.`,
     )
   ) {
     return;
@@ -696,7 +766,7 @@ byId("delete-property-button").addEventListener("click", () => runAction(async (
   propertyDialog.close();
   await refreshPropertyList();
   await refreshDashboardCounts();
-  setNotice("Empreendimento e imagens excluídos.");
+  setNotice("Empreendimento e mídias excluídos.");
 }));
 
 getSupabaseClientSafe();

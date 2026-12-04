@@ -4,7 +4,10 @@ import {
   catalogUrlForPage,
   readCatalogPage,
 } from "./services/catalogPagination.js";
-import { createImageSignedUrls } from "./services/storageService.js";
+import {
+  createImageSignedUrls,
+  createVideoSignedUrl,
+} from "./services/storageService.js";
 import { submitLead } from "./services/leadService.js";
 import { montarGaleria } from "./galeria-mosaico.js";
 import "./galeria-mosaico.css";
@@ -219,6 +222,21 @@ function setCatalogStatus(message, state = "") {
   status.dataset.state = state;
 }
 
+function PropertyCardSkeleton() {
+  const card = node("div", "property-card-skeleton");
+  card.setAttribute("aria-hidden", "true");
+  card.append(
+    node("span", "property-skeleton-photo"),
+    node("span", "property-skeleton-line property-skeleton-title"),
+    node("span", "property-skeleton-line property-skeleton-location"),
+    node("span", "property-skeleton-line"),
+    node("span", "property-skeleton-line property-skeleton-line-short"),
+    node("span", "property-skeleton-line property-skeleton-interest"),
+    node("span", "property-skeleton-line property-skeleton-footer"),
+  );
+  return card;
+}
+
 function updateCatalogUrl(page, mode = "push") {
   const url = catalogUrlForPage(window.location.href, page);
   window.history[mode === "replace" ? "replaceState" : "pushState"](
@@ -411,11 +429,17 @@ function PropertyCard({ property, coverUrl, imageCount }) {
 
 async function loadCatalog(
   page = catalogPage,
-  { historyMode = "push", scrollToSection = true } = {},
+  { historyMode = "push" } = {},
 ) {
   if (!propertyTrack || catalogLoading) return;
   catalogLoading = true;
-  propertyTrack.replaceChildren();
+  propertyTrack.dataset.state = "loading";
+  propertyTrack.setAttribute("aria-busy", "true");
+  propertyTrack.replaceChildren(
+    PropertyCardSkeleton(),
+    PropertyCardSkeleton(),
+    PropertyCardSkeleton(),
+  );
   setCatalogStatus("Carregando empreendimentos...", "loading");
   const paginationContainer = document.querySelector("#catalog-pagination");
   if (paginationContainer) paginationContainer.hidden = true;
@@ -438,6 +462,7 @@ async function loadCatalog(
     const signed = await createImageSignedUrls(covers);
     const signedByPath = new Map(signed.map((item) => [item.path, item.signedUrl]));
 
+    propertyTrack.replaceChildren();
     for (const property of result.data) {
       propertyTrack.append(
         PropertyCard({
@@ -449,6 +474,7 @@ async function loadCatalog(
         }),
       );
     }
+    propertyTrack.dataset.state = "loaded";
     if (result.data.length === 0) {
       setCatalogStatus(
         page > 1
@@ -470,16 +496,10 @@ async function loadCatalog(
       const currentPagination = document.querySelector("#catalog-pagination");
       if (currentPagination) currentPagination.id = "catalog-pagination";
     }
-    if (scrollToSection) {
-      document.querySelector("#imoveis")?.scrollIntoView({
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-          ? "auto"
-          : "smooth",
-        block: "start",
-      });
-    }
   } catch (error) {
     console.error("Falha ao carregar o catálogo:", error);
+    propertyTrack.replaceChildren();
+    propertyTrack.dataset.state = "error";
 
     const message = error?.message || "Erro desconhecido ao consultar o catálogo.";
     const isConfigIssue = /Supabase não configurado|VITE_SUPABASE_URL|VITE_SUPABASE_ANON_KEY/i.test(message);
@@ -495,11 +515,10 @@ async function loadCatalog(
     );
     const retry = node("button", "button button-dark", "Tentar novamente");
     retry.type = "button";
-    retry.addEventListener("click", () =>
-      loadCatalog(page, { historyMode: "replace", scrollToSection: false }),
-    );
+    retry.addEventListener("click", () => loadCatalog(page, { historyMode: "replace" }));
     propertyTrack.append(retry);
   } finally {
+    propertyTrack.setAttribute("aria-busy", "false");
     catalogLoading = false;
   }
 }
@@ -694,87 +713,184 @@ function createPropertyContactCard() {
 }
 
 function createDetailVideoSection(property) {
-  const videos = [];
-  if (property.video_ativo && property.video_url) {
+  let videoData = null;
+  if (property.video_file_path) {
+    videoData = {
+      type: "mp4",
+      source: property.video_file_url,
+      platformUrl: property.reel_url,
+    };
+  } else if (property.reel_url) {
     try {
-      videos.push({
-        type: "youtube",
-        source: property.video_url,
-        embed: getYouTubeEmbedUrl(property.video_url),
-      });
-    } catch (error) {
-      console.error("URL de vídeo inválida no cadastro:", error);
-      videos.push({ type: "youtube", source: property.video_url, embed: null });
-    }
-  }
-  if (property.reel_url) {
-    try {
-      videos.push({
+      videoData = {
         type: "instagram",
         source: property.reel_url,
+        platformUrl: property.reel_url,
         embed: getInstagramReelEmbedUrl(property.reel_url),
-      });
+      };
     } catch (error) {
       console.error("URL de Reel inválida no cadastro:", error);
-      videos.push({ type: "instagram", source: property.reel_url, embed: null });
+      videoData = { type: "instagram", platformUrl: property.reel_url, embed: null };
+    }
+  } else if (property.video_ativo && property.video_url) {
+    try {
+      videoData = {
+        type: "youtube",
+        source: property.video_url,
+        platformUrl: property.video_url,
+        embed: getYouTubeEmbedUrl(property.video_url),
+      };
+    } catch (error) {
+      console.error("URL de vídeo inválida no cadastro:", error);
+      videoData = { type: "youtube", platformUrl: property.video_url, embed: null };
     }
   }
-  if (!videos.length) return null;
+  if (!videoData) return null;
 
   const section = node("section", "property-video-section");
-  section.append(
-    node("p", "eyebrow", "Vídeo"),
-    node("h2", "", "Conheça este imóvel em vídeo"),
+  const eyebrow = node("p", "eyebrow", "Vídeo");
+  const title = node("h2", "", "Conheça este imóvel em vídeo");
+  const description = node(
+    "p",
+    "property-video-description",
+    "Veja os detalhes do imóvel e imagine sua próxima visita.",
   );
-  for (const videoData of videos) {
-    const fallback = node("p", "detail-video-fallback");
-    fallback.hidden = Boolean(videoData.embed);
-    fallback.append(
-      node(
-        "span",
-        "",
-        "Não foi possível exibir a incorporação. Assista diretamente na plataforma: ",
-      ),
+  const frame = node("div", `property-video-frame property-video-frame-${videoData.type}`);
+  const copy = node("div", "property-video-copy");
+  const skeleton = node("div", "property-video-skeleton");
+  skeleton.setAttribute("aria-hidden", "true");
+  skeleton.append(node("span", "", "▶"));
+  frame.append(skeleton);
+
+  const poster =
+    property.gallery?.find((image) => image.is_cover)?.url ?? property.gallery?.[0]?.url ?? "";
+  let media;
+  if (videoData.type === "mp4") {
+    media = node("video", "property-video property-video-native");
+    media.controls = true;
+    media.playsInline = true;
+    media.preload = "none";
+    if (poster) media.poster = poster;
+    if (videoData.source) media.dataset.src = videoData.source;
+    media.addEventListener("loadeddata", () => {
+      skeleton.hidden = true;
+    });
+  } else if (videoData.embed) {
+    media = node(
+      "iframe",
+      videoData.type === "instagram"
+        ? "property-video property-video-instagram"
+        : "property-video",
     );
-    const platformLink = node("a", "", videoData.type === "instagram" ? "Instagram" : "YouTube");
-    try {
-      const sourceUrl = new URL(videoData.source);
-      const allowedHosts =
-        videoData.type === "instagram"
-          ? ["instagram.com", "www.instagram.com"]
-          : ["youtube.com", "www.youtube.com", "youtu.be", "www.youtu.be"];
-      if (sourceUrl.protocol === "https:" && allowedHosts.includes(sourceUrl.hostname)) {
-        platformLink.href = sourceUrl.href;
-        platformLink.target = "_blank";
-        platformLink.rel = "noopener noreferrer";
-        fallback.append(platformLink);
-      }
-    } catch (error) {
+    media.dataset.src = videoData.embed;
+    media.width = 360;
+    media.height = 640;
+    media.setAttribute("scrolling", "no");
+    media.style.overflow = "hidden";
+    media.title = `${videoData.type === "instagram" ? "Reel" : "Vídeo"}: ${property.titulo}`;
+    media.referrerPolicy = "strict-origin-when-cross-origin";
+    media.allow =
+      "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+    media.allowFullscreen = true;
+    media.loading = "lazy";
+    media.addEventListener("load", () => {
+      if (media.dataset.loaded === "true") skeleton.hidden = true;
+    });
+    if ("ResizeObserver" in window) {
+      const resizeObserver = new ResizeObserver(() => {
+        media.height = Math.ceil(frame.clientWidth * (16 / 9));
+      });
+      resizeObserver.observe(frame);
+    }
+  }
+
+  const fallback = node("p", "detail-video-fallback", "Não foi possível carregar o vídeo.");
+  fallback.hidden = true;
+  const platformLink = node(
+    "a",
+    "button button-light",
+    videoData.type === "instagram"
+      ? "Assistir no Instagram ↗"
+      : videoData.type === "youtube"
+        ? "Assistir no YouTube ↗"
+        : "Assistir no Instagram ↗",
+  );
+  let platformUrl = "";
+  try {
+    const sourceUrl = new URL(videoData.platformUrl ?? "");
+    const allowedHosts =
+      videoData.type === "instagram" || videoData.type === "mp4"
+        ? ["instagram.com", "www.instagram.com"]
+        : ["youtube.com", "www.youtube.com", "youtu.be", "www.youtu.be"];
+    if (sourceUrl.protocol === "https:" && allowedHosts.includes(sourceUrl.hostname)) {
+      platformUrl = sourceUrl.href;
+    }
+  } catch (error) {
+    if (videoData.platformUrl) {
       console.error("URL externa de vídeo inválida no cadastro:", error);
     }
+  }
+  if (platformUrl) {
+    platformLink.href = platformUrl;
+    platformLink.target = "_blank";
+    platformLink.rel = "noopener noreferrer";
+  } else {
+    platformLink.hidden = true;
+  }
 
-    if (videoData.embed) {
-      const video = node(
-        "iframe",
-        videoData.type === "instagram"
-          ? "property-video property-video-instagram"
-          : "property-video",
-      );
-      video.src = videoData.embed;
-      video.title = `${videoData.type === "instagram" ? "Reel" : "Vídeo"}: ${property.titulo}`;
-      video.loading = "lazy";
-      video.referrerPolicy = "strict-origin-when-cross-origin";
-      if (videoData.type === "youtube") {
-        video.allow =
-          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-        video.allowFullscreen = true;
+  if (media) {
+    media.addEventListener("error", () => {
+      skeleton.hidden = true;
+      fallback.hidden = false;
+    });
+    frame.append(media);
+  } else {
+    skeleton.hidden = true;
+    fallback.hidden = false;
+  }
+  if (media && !media.dataset.src) {
+    media.remove();
+    media = null;
+  }
+  fallback.hidden = Boolean(media);
+  frame.append(fallback);
+
+  const actions = node("div", "property-video-actions");
+  actions.append(
+    platformLink,
+    createPropertyWhatsAppLink(
+      "Falar no WhatsApp",
+      propertyMessage(property),
+      "button button-dark",
+    ),
+  );
+  copy.append(eyebrow, title, description, actions);
+  section.append(frame, copy);
+
+  if (media?.dataset.src) {
+    const loadMedia = () => {
+      if (media.dataset.loaded === "true") return;
+      media.dataset.loaded = "true";
+      if (media instanceof HTMLVideoElement) {
+        media.src = media.dataset.src;
+        media.load();
+      } else {
+        media.src = media.dataset.src;
       }
-      video.addEventListener("error", () => {
-        fallback.hidden = false;
-      });
-      section.append(video);
+    };
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) return;
+          observer.disconnect();
+          loadMedia();
+        },
+        { rootMargin: "0px" },
+      );
+      observer.observe(section);
+    } else {
+      loadMedia();
     }
-    section.append(fallback);
   }
   return section;
 }
@@ -808,6 +924,9 @@ async function showPropertyDetail() {
       .map((image) => ({ ...image, url: signedByPath.get(image.storage_path) }))
       .filter((image) => image.url);
     activeProperty.gallery = galleryImages;
+    if (activeProperty.video_file_path) {
+      activeProperty.video_file_url = await createVideoSignedUrl(activeProperty.video_file_path);
+    }
 
     renderPropertyDetail();
   } catch (error) {
@@ -1055,7 +1174,7 @@ function initializeLeadForm() {
 
 if (propertyTrack) {
   catalogPage = readCatalogPage(window.location.search);
-  loadCatalog(catalogPage, { historyMode: "replace", scrollToSection: false });
+  loadCatalog(catalogPage, { historyMode: "replace" });
   window.addEventListener("popstate", () => {
     loadCatalog(readCatalogPage(window.location.search), { historyMode: "replace" });
   });

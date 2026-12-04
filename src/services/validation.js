@@ -6,6 +6,7 @@ const IMAGE_TYPES = new Map([
   ["image/avif", "avif"],
 ]);
 export const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
+export const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024;
 const MAX_TRACKING_LENGTH = 200;
 
 export class ValidationError extends Error {
@@ -122,6 +123,22 @@ export function validateImageFile(file) {
     throw new ValidationError("Cada imagem pode ter no máximo 10 MB.");
   }
   return IMAGE_TYPES.get(file.type);
+}
+
+export function validateVideoFile(file) {
+  if (!file || typeof file !== "object") {
+    throw new ValidationError("Selecione um arquivo de vídeo MP4.");
+  }
+  if (file.type !== "video/mp4" || !/\.mp4$/i.test(file.name)) {
+    throw new ValidationError("Envie um arquivo no formato MP4.");
+  }
+  if (!Number.isFinite(file.size) || file.size <= 0) {
+    throw new ValidationError("O arquivo de vídeo está vazio ou é inválido.");
+  }
+  if (file.size > MAX_VIDEO_SIZE_BYTES) {
+    throw new ValidationError("O vídeo pode ter no máximo 50 MB.");
+  }
+  return "mp4";
 }
 
 export function validatePropertySlug(slug) {

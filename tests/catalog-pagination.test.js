@@ -20,16 +20,17 @@ test("shows nearby page numbers with ellipses for large catalogs", () => {
   assert.deepEqual(catalogPageNumbers(1, 0), []);
 });
 
-test("updates the page query while retaining attribution parameters", () => {
+test("updates the page query while retaining attribution and section anchors", () => {
   const secondPage = catalogUrlForPage(
     "https://example.test/index.html?utm_source=site#contato",
     2,
   );
   assert.equal(secondPage.searchParams.get("pagina"), "2");
   assert.equal(secondPage.searchParams.get("utm_source"), "site");
-  assert.equal(secondPage.hash, "#imoveis");
+  assert.equal(secondPage.hash, "#contato");
 
   const firstPage = catalogUrlForPage(secondPage, 1);
   assert.equal(firstPage.searchParams.has("pagina"), false);
   assert.equal(firstPage.searchParams.get("utm_source"), "site");
+  assert.equal(firstPage.hash, "#contato");
 });

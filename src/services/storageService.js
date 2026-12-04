@@ -1,7 +1,8 @@
 import { getSupabaseClient } from "../config/supabaseClient.js";
-import { validateImageFile } from "./validation.js";
+import { validateImageFile, validateVideoFile } from "./validation.js";
 
 const BUCKET = "empreendimento-imagens";
+const VIDEO_BUCKET = "empreendimento-videos";
 const SIGNED_URL_TTL_SECONDS = 300;
 
 export async function createImageSignedUrls(paths) {
@@ -20,6 +21,19 @@ export async function createImageSignedUrls(paths) {
   }
 
   return data.map(({ path, signedUrl }) => ({ path, signedUrl }));
+}
+
+export async function createVideoSignedUrl(path) {
+  if (typeof path !== "string" || !path) {
+    throw new TypeError("O caminho do vídeo é inválido.");
+  }
+
+  const { data, error } = await getSupabaseClient()
+    .storage.from(VIDEO_BUCKET)
+    .createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
+  if (error) throw error;
+  if (!data?.signedUrl) throw new Error("Não foi possível gerar o link temporário do vídeo.");
+  return data.signedUrl;
 }
 
 export async function uploadPropertyImage(propertyId, file) {
@@ -76,6 +90,85 @@ export async function uploadPropertyImage(propertyId, file) {
   return image;
 }
 
+export async function uploadPropertyVideo(propertyId, file) {
+  validateVideoFile(file);
+  const path = `${propertyId}/videos/${crypto.randomUUID()}.mp4`;
+  const client = getSupabaseClient();
+  const { data: current, error: currentError } = await client
+    .from("empreendimentos")
+    .select("video_file_path")
+    .eq("id", propertyId)
+    .single();
+  if (currentError) throw currentError;
+
+  const { error: uploadError } = await client.storage
+    .from(VIDEO_BUCKET)
+    .upload(path, file, { contentType: file.type, upsert: false });
+  if (uploadError) throw uploadError;
+
+  const { error: updateError } = await client
+    .from("empreendimentos")
+    .update({ video_file_path: path })
+    .eq("id", propertyId)
+    .select("id")
+    .single();
+  if (updateError) {
+    const { error: cleanupError } = await client.storage.from(VIDEO_BUCKET).remove([path]);
+    if (cleanupError) {
+      throw new AggregateError(
+        [updateError, cleanupError],
+        "Falha ao salvar o vídeo; o arquivo enviado também não pôde ser removido.",
+      );
+    }
+    throw updateError;
+  }
+
+  let cleanupError = null;
+  if (current.video_file_path) {
+    const { error } = await client.storage.from(VIDEO_BUCKET).remove([current.video_file_path]);
+    cleanupError = error;
+  }
+  return { path, cleanupError };
+}
+
+export async function deletePropertyVideo(propertyId) {
+  const client = getSupabaseClient();
+  const { data: property, error: readError } = await client
+    .from("empreendimentos")
+    .select("video_file_path")
+    .eq("id", propertyId)
+    .single();
+  if (readError) throw readError;
+  if (!property.video_file_path) return;
+
+  const { error: updateError } = await client
+    .from("empreendimentos")
+    .update({ video_file_path: null })
+    .eq("id", propertyId)
+    .select("id")
+    .single();
+  if (updateError) throw updateError;
+
+  const { error: storageError } = await client.storage
+    .from(VIDEO_BUCKET)
+    .remove([property.video_file_path]);
+  if (!storageError) return;
+
+  const { error: restoreError } = await client
+    .from("empreendimentos")
+    .update({ video_file_path: property.video_file_path })
+    .eq("id", propertyId)
+    .select("id")
+    .single();
+  if (restoreError) {
+    throw new AggregateError(
+      [storageError, restoreError],
+      "Falha ao remover o vídeo e ao restaurar sua referência no empreendimento.",
+    );
+  }
+  throw new Error(`O vídeo não foi removido e continua cadastrado. ${storageError.message}`);
+}
+
 export async function deletePropertyImage(image) {
   if (!image?.id || !image?.storage_path) {
     throw new TypeError("Os dados da imagem são inválidos.");
@@ -128,20 +221,41 @@ export async function reorderPropertyImages(propertyId, imageIds) {
 
 export async function deletePropertyWithImages(propertyId) {
   const client = getSupabaseClient();
-  const { data: images, error: listError } = await client
-    .from("empreendimento_imagens")
-    .select("storage_path")
-    .eq("empreendimento_id", propertyId);
+  const [{ data: images, error: listError }, { data: property, error: propertyReadError }] =
+    await Promise.all([
+      client
+        .from("empreendimento_imagens")
+        .select("storage_path")
+        .eq("empreendimento_id", propertyId),
+      client
+        .from("empreendimentos")
+        .select("video_file_path")
+        .eq("id", propertyId)
+        .single(),
+    ]);
   if (listError) throw listError;
+  if (propertyReadError) throw propertyReadError;
 
-  for (let offset = 0; offset < images.length; offset += 100) {
-    const paths = images.slice(offset, offset + 100).map((image) => image.storage_path);
+  const imagePaths = images.map((image) => image.storage_path);
+  for (let offset = 0; offset < imagePaths.length; offset += 100) {
+    const paths = imagePaths.slice(offset, offset + 100);
     if (paths.length === 0) continue;
 
     const { error: storageError } = await client.storage.from(BUCKET).remove(paths);
     if (storageError) {
       throw new Error(
-        `Não foi possível remover todas as imagens. O empreendimento foi mantido. ${storageError.message}`,
+        `Não foi possível remover todas as mídias. O empreendimento foi mantido. ${storageError.message}`,
+      );
+    }
+  }
+
+  if (property.video_file_path) {
+    const { error: videoStorageError } = await client.storage
+      .from(VIDEO_BUCKET)
+      .remove([property.video_file_path]);
+    if (videoStorageError) {
+      throw new Error(
+        `Não foi possível remover o vídeo. O empreendimento foi mantido. ${videoStorageError.message}`,
       );
     }
   }
@@ -152,7 +266,7 @@ export async function deletePropertyWithImages(propertyId) {
     .eq("id", propertyId);
   if (propertyError) {
     throw new Error(
-      `As imagens foram removidas, mas o empreendimento não foi excluído. ${propertyError.message}`,
+      `As mídias foram removidas, mas o empreendimento não foi excluído. ${propertyError.message}`,
     );
   }
 }

@@ -29,7 +29,6 @@ export function catalogUrlForPage(currentUrl, page) {
   const url = new URL(currentUrl);
   if (page > 1) {
     url.searchParams.set("pagina", String(page));
-    url.hash = "imoveis";
   } else {
     url.searchParams.delete("pagina");
   }

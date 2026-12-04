@@ -20,9 +20,9 @@
 | `leads` | Só `admin` consulta e altera a situação; visitantes não têm `INSERT` direto. A Edge Function valida e insere no servidor. |
 | `lead_rate_limits` | Sem acesso público ou autenticado. A função de limite só pode ser executada por `service_role`. Guarda HMAC do IP em janelas de 15 minutos, não o IP em texto claro. |
 
-O catálogo público usa paginação de nove empreendimentos por página. O painel usa páginas de 25. Conteúdo não confiável é renderizado em nós de texto; URLs do YouTube e de Reels do Instagram são validadas antes de serem incorporadas. A migration `20261116000100_add_instagram_reel_url.sql` adiciona a coluna opcional `reel_url` sem alterar os vídeos existentes e deve ser aplicada ao projeto Supabase antes de publicar o frontend atualizado.
+O catálogo público usa paginação de nove empreendimentos por página. O painel usa páginas de 25. Conteúdo não confiável é renderizado em nós de texto; URLs do YouTube e de Reels do Instagram são validadas antes de serem incorporadas. As migrations `20261116000100_add_instagram_reel_url.sql` e `20261204000100_add_property_video_file.sql` adicionam os campos opcionais de mídia e devem ser aplicadas ao projeto Supabase antes de publicar o frontend atualizado.
 
-Despublicar ou arquivar preserva o registro. Exclusão física só está disponível no painel após confirmação e tenta remover imagens do Storage antes de excluir o empreendimento. Se a remoção do Storage falhar, o registro é mantido e o painel exibe o erro.
+Despublicar ou arquivar preserva o registro. Exclusão física só está disponível no painel após confirmação e tenta remover as imagens e o vídeo do Storage antes de excluir o empreendimento. Se a remoção do Storage falhar, o registro é mantido e o painel exibe o erro.
 
 ## Configuração do projeto Supabase
 
@@ -91,9 +91,9 @@ Confirme no painel Cloudflare que os domínios publicados estão autorizados no 
 
 ## Storage de imagens
 
-`empreendimento-imagens` é privado, aceita JPEG, PNG, WebP e AVIF, com limite de 10 MiB por arquivo. O caminho começa pelo UUID do empreendimento. A tabela guarda somente o caminho; visitantes não autenticados podem solicitar URLs assinadas apenas para imagens associadas a empreendimentos publicados. O cliente gera URLs com validade de cinco minutos; elas são links bearer e podem ser acessadas por quem as receber até expirarem. Imagens não publicadas e operações de escrita no bucket ficam restritas a admins após as migrations 005 e 006.
+`empreendimento-imagens` é privado, aceita JPEG, PNG, WebP e AVIF, com limite de 10 MiB por arquivo. `empreendimento-videos`, criado pela migration `20261204000100_add_property_video_file.sql`, é privado e aceita MP4 de até 50 MiB. Os caminhos começam pelo UUID do empreendimento. A tabela guarda somente o caminho; visitantes não autenticados podem solicitar URLs assinadas apenas para mídias associadas a empreendimentos publicados. O cliente gera URLs com validade de cinco minutos; elas são links bearer e podem ser acessadas por quem as receber até expirarem. Mídias não publicadas e operações de escrita nos buckets ficam restritas a admins após as migrations 005 e 006.
 
-O painel envia arquivos sequencialmente e remove o arquivo do Storage se a criação dos metadados falhar. Definição de capa e ordenação são operações transacionais via RPC. Backups e retenção do banco/Storage devem ser habilitados e testados de acordo com o plano e a política operacional do projeto.
+O painel envia arquivos sequencialmente e remove o arquivo do Storage se a criação dos metadados falhar. O vídeo MP4 é enviado após salvar o empreendimento e substitui o vídeo incorporado no site; o link do Instagram continua disponível como alternativa. Definição de capa e ordenação são operações transacionais via RPC. Backups e retenção do banco/Storage devem ser habilitados e testados de acordo com o plano e a política operacional do projeto.
 
 ## Aplicação local
 
@@ -134,7 +134,7 @@ As páginas públicas mostram estado de erro sem configuração; o painel inform
 ## Checklist de validação após configurar o projeto
 
 1. No projeto `yzupsiwriqhfbgbutbai`, confira o histórico e o schema remoto antes de aplicar migrations. Se o schema estiver vazio, revise `supabase db push --dry-run`, faça backup e aplique apenas após autorização. Se houver divergência, não force nem apague objetos: prepare uma migration de transição.
-2. No **Storage**, confirme que o bucket `empreendimento-imagens` existe como privado, com limite de 10 MiB e tipos JPEG, PNG, WebP e AVIF. Confirme as policies criadas pela migration 002.
+2. No **Storage**, confirme que `empreendimento-imagens` existe como privado, com limite de 10 MiB e tipos JPEG, PNG, WebP e AVIF, e que `empreendimento-videos` existe como privado, com limite de 50 MiB e tipo MP4. Confirme as policies criadas pelas migrations 002 e 20261204000100.
 3. Crie o primeiro usuário em **Authentication → Users**, insira seu perfil `admin` pelo SQL Editor (passos acima) e entre em `admin.html`. Verifique que um usuário sem perfil autorizado é recusado e que não há cadastro público pelo painel.
 4. No painel, cadastre um empreendimento como rascunho, edite os campos, envie imagens, defina capa e ordene a galeria. Confirme que o visitante não o encontra enquanto estiver em rascunho.
 5. Publique o empreendimento e confirme que aparece no catálogo e em `imovel.html?slug=<slug>`, com imagens assinadas e vídeo apenas quando habilitado. Edite-o, despublique-o e confirme que deixa de aparecer; arquive-o e confirme que continua preservado no painel.

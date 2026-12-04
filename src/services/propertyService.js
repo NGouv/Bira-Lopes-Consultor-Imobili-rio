@@ -23,6 +23,7 @@ const PROPERTY_COLUMNS = [
   "video_url",
   "video_ativo",
   "reel_url",
+  "video_file_path",
   "created_at",
 ].join(",");
 

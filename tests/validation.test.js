@@ -4,7 +4,9 @@ import {
   getInstagramReelEmbedUrl,
   getYouTubeEmbedUrl,
   MAX_IMAGE_SIZE_BYTES,
+  MAX_VIDEO_SIZE_BYTES,
   validateImageFile,
+  validateVideoFile,
   validateLead,
   validateProperty,
   validatePropertySlug,
@@ -54,6 +56,29 @@ test("validates image MIME types and size limits", () => {
   );
   assert.throws(
     () => validateImageFile({ type: "image/jpeg", size: MAX_IMAGE_SIZE_BYTES + 1 }),
+    ValidationError,
+  );
+});
+
+test("validates MP4 video type and the upload size limit", () => {
+  assert.equal(
+    validateVideoFile({
+      name: "tour.mp4",
+      type: "video/mp4",
+      size: MAX_VIDEO_SIZE_BYTES,
+    }),
+    "mp4",
+  );
+  assert.throws(
+    () => validateVideoFile({ name: "tour.mov", type: "video/quicktime", size: 100 }),
+    ValidationError,
+  );
+  assert.throws(
+    () => validateVideoFile({
+      name: "tour.mp4",
+      type: "video/mp4",
+      size: MAX_VIDEO_SIZE_BYTES + 1,
+    }),
     ValidationError,
   );
 });

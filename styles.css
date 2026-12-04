@@ -27,7 +27,7 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 86px;
+  scroll-padding-top: 0;
 }
 
 body {
@@ -1098,7 +1098,7 @@ h2 em {
 
 @media (max-width: 680px) {
   html {
-    scroll-padding-top: 70px;
+    scroll-padding-top: 0;
   }
 
   .page-width {
