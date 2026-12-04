@@ -15,6 +15,7 @@ import {
   getInstagramReelEmbedUrl,
   getYouTubeEmbedUrl,
 } from "./services/validation.js";
+import consultantLogoUrl from "../assets/logo-trans-64.webp";
 
 const WHATSAPP_PHONE = "559888659130";
 const SITE_ORIGIN = "https://bira-lopes-consultor.vercel.app";
@@ -675,7 +676,7 @@ function createPropertyContactCard() {
     },
     { once: true },
   );
-  logo.src = "/assets/logo-trans-64.webp";
+  logo.src = consultantLogoUrl;
   identity.append(
     logo,
     node("div", "detail-consultant-copy"),
