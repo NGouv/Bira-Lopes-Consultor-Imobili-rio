@@ -76,6 +76,7 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="home-visual.css" />
     <link rel="stylesheet" href="site-refinements.css" />
+    <link rel="stylesheet" href="site-accessibility.css" />
     <script type="module" src="script.js"></script>
   </head>
   <body class="home-page">
@@ -125,7 +126,7 @@
       </button>
 
       <nav class="navigation" id="navegacao" aria-label="Navegação principal">
-        <a href="#imoveis">Imóveis</a>
+        <a href="/imoveis">Imóveis</a>
         <a href="#bairros">Bairros</a>
         <a href="#sobre">Sobre</a>
         <a href="#contato">Contato</a>
@@ -159,13 +160,13 @@
         <div class="hero-shade"></div>
         <div class="hero-content page-width">
           <p class="eyebrow hero-eyebrow"><span></span> Imóveis em São Luís · Maranhão</p>
-          <h1 id="hero-title">Imóveis de alto padrão em São Luís.</h1>
+          <h1 id="hero-title">Imóveis de alto padrão<br />em São Luís.</h1>
           <p class="hero-description">
             Mais que imóveis, um novo jeito de viver São Luís. Atendimento próximo para encontrar um lugar que faça sentido para você.
           </p>
           <div class="hero-actions">
-            <a class="button button-light" href="#imoveis">Ver imóveis <span aria-hidden="true">↘</span></a>
-            <a class="text-link light-link whatsapp-link" href="#contato" data-analytics-position="hero" data-message="Olá, Bira! Vim pelo seu site e gostaria de conversar sobre imóveis.">
+            <a class="button button-light" href="/imoveis">Ver imóveis <span aria-hidden="true">↘</span></a>
+            <a class="button button-outline-light whatsapp-link" href="#contato" data-analytics-position="hero" data-message="Olá, Bira! Vim pelo seu site e gostaria de conversar sobre imóveis.">
               Conversar com Bira <span aria-hidden="true">↗</span>
             </a>
           </div>
@@ -191,7 +192,7 @@
             <div class="property-track" id="property-track" role="region" aria-label="Imóveis em destaque" tabindex="0"></div>
           </div>
           <p class="catalog-status" id="catalog-status" role="status" aria-live="polite"></p>
-          <nav class="catalog-pagination" id="catalog-pagination" aria-label="Paginação dos imóveis" hidden></nav>
+          <a class="button button-dark catalog-all-link" href="/imoveis">Ver todos os imóveis <span aria-hidden="true">→</span></a>
           <p class="disclaimer">
             Consulte disponibilidade e condições diretamente com o consultor.
           </p>
@@ -204,7 +205,7 @@
           <p class="eyebrow eyebrow-light"><span></span> Maranhão · Brasil</p>
           <h2 id="city-title">São Luís, em cada detalhe.</h2>
           <p>Uma cidade de arquitetura, mar e histórias. Encontre oportunidades para viver São Luís no seu ritmo.</p>
-          <a class="text-link light-link" href="#imoveis">Conheça a seleção <span aria-hidden="true">↘</span></a>
+          <a class="button button-light" href="/imoveis">Conheça a seleção <span aria-hidden="true">↘</span></a>
         </div>
       </section>
 
@@ -244,8 +245,14 @@
       <section class="approach section-pad" aria-labelledby="approach-title">
         <div class="page-width">
           <div class="approach-heading">
-            <p class="eyebrow eyebrow-light"><span></span> Como posso ajudar</p>
-            <h2 id="approach-title">Um atendimento pensado<br />em cada detalhe.</h2>
+            <div>
+              <p class="eyebrow eyebrow-light"><span></span> Como posso ajudar</p>
+              <h2 id="approach-title">Um atendimento pensado<br />em cada detalhe.</h2>
+            </div>
+            <div class="approach-contact">
+              <p>Conte o que você procura. O Bira ajuda a encontrar boas oportunidades.</p>
+              <a class="button button-outline-light whatsapp-link" href="#contato" data-analytics-position="approach" data-message="Olá, Bira! Gostaria de conversar sobre imóveis em São Luís.">Falar no WhatsApp <span aria-hidden="true">↗</span></a>
+            </div>
           </div>
           <div class="approach-grid">
             <article class="approach-item">
@@ -261,7 +268,7 @@
             <article class="approach-item">
               <span class="approach-number">03</span>
               <h3>Seguir com tranquilidade</h3>
-              <p>Uma apresentação de oportunidades em São Luís e região.</p>
+              <p>Acompanhamento em cada etapa, da visita à assinatura do contrato.</p>
             </article>
           </div>
         </div>
@@ -276,12 +283,7 @@
             <div class="contact-channels" aria-label="Canais de contato">
               <a class="contact-channel whatsapp-link" href="#contato" data-analytics-position="contact" data-message="Olá, Bira! Gostaria de conversar sobre o meu próximo imóvel.">
                 <span class="contact-channel-icon" aria-hidden="true">W</span>
-                <span class="contact-channel-copy"><span>WhatsApp</span><strong>+55 (98) 8865-9130</strong></span>
-                <span class="contact-channel-arrow" aria-hidden="true">↗</span>
-              </a>
-              <a class="contact-channel" href="tel:+559888659130">
-                <span class="contact-channel-icon" aria-hidden="true">☎</span>
-                <span class="contact-channel-copy"><span>Telefone</span><strong>+55 (98) 8865-9130</strong></span>
+                <span class="contact-channel-copy"><span>WhatsApp e telefone</span><strong>+55 (98) 8865-9130</strong></span>
                 <span class="contact-channel-arrow" aria-hidden="true">↗</span>
               </a>
               <a class="contact-channel" href="https://www.instagram.com/biralopesimoveis/" target="_blank" rel="noopener noreferrer">
@@ -331,7 +333,7 @@
             </label>
             <div class="turnstile-slot" id="turnstile-container"></div>
             <p class="lead-form-status" id="lead-form-status" role="status" aria-live="polite"></p>
-            <button class="button button-dark" id="lead-submit" type="submit" disabled>
+            <button class="button button-dark" id="lead-submit" type="submit">
               Enviar mensagem <span aria-hidden="true">↗</span>
             </button>
             <p class="lead-form-note" id="lead-form-note">O envio seguro do formulário precisa ser configurado pelo administrador do site. Você também pode entrar em contato pelo WhatsApp.</p>
@@ -371,15 +373,14 @@
         <div class="footer-contacts">
           <p class="footer-label">Contato</p>
           <a class="footer-detail whatsapp-link" href="#contato" data-analytics-position="footer" data-message="Olá, Bira! Vim pelo seu site e gostaria de conversar.">
-            <span>WhatsApp</span><strong>+55 (98) 8865-9130</strong>
+            <span>WhatsApp e telefone</span><strong>+55 (98) 8865-9130</strong>
           </a>
-          <a class="footer-detail" href="tel:+559888659130"><span>Telefone</span><strong>+55 (98) 8865-9130</strong></a>
           <a class="footer-detail" href="mailto:biralopes.imoveis@gmail.com"><span>E-mail</span><strong>biralopes.imoveis@gmail.com</strong></a>
         </div>
         <nav class="footer-nav" aria-label="Navegação do rodapé">
           <p class="footer-label">Explore</p>
           <a href="#inicio">Início</a>
-          <a href="#imoveis">Imóveis</a>
+          <a href="/imoveis">Imóveis</a>
           <a href="#bairros">Bairros</a>
           <a href="#sobre">Sobre</a>
           <a href="#contato">Contato</a>
@@ -402,7 +403,7 @@
     </footer>
 
     <nav class="mobile-action-bar" aria-label="Ações rápidas">
-      <a href="#imoveis">Ver imóveis <span aria-hidden="true">↗</span></a>
+      <a href="/imoveis">Ver imóveis <span aria-hidden="true">↗</span></a>
       <a
         class="whatsapp-link"
         href="#contato"

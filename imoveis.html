@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0f2a30" />
+    <meta name="description" content="Encontre imóveis para comprar ou alugar em São Luís com atendimento personalizado de Bira Lopes." />
+    <title>Todos os imóveis | Bira Lopes</title>
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400&family=Hanken+Grotesk:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="home-visual.css" />
+    <link rel="stylesheet" href="site-refinements.css" />
+    <link rel="stylesheet" href="site-accessibility.css" />
+    <script type="module" src="script.js"></script>
+  </head>
+  <body class="home-page catalog-page">
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+    <header class="site-header is-scrolled" id="topo">
+      <a class="wordmark" href="/" aria-label="Bira Lopes, início">
+        <picture class="brand-logo-picture">
+          <source type="image/webp" srcset="assets/logo-trans-64.webp 1x, assets/logo-trans-128.webp 2x" />
+          <img class="brand-logo" src="assets/logo-trans-64.webp" alt="" width="64" height="64" />
+        </picture>
+        <span class="wordmark-copy"><span class="wordmark-name">Bira Lopes</span><span class="wordmark-role">Consultor Imobiliário</span></span>
+      </a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navegacao" aria-label="Abrir menu"><span></span><span></span></button>
+      <nav class="navigation" id="navegacao" aria-label="Navegação principal">
+        <a href="/imoveis" aria-current="page">Imóveis</a>
+        <a href="/#bairros">Bairros</a>
+        <a href="/#sobre">Sobre</a>
+        <a href="/#contato">Contato</a>
+        <a class="nav-cta whatsapp-link" href="/#contato" data-analytics-position="header" data-message="Olá, Bira! Vim pelo seu site e gostaria de conversar sobre imóveis.">WhatsApp <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <main id="conteudo" class="catalog-main page-width">
+      <header class="catalog-page-heading">
+        <p class="eyebrow"><span></span> Encontre seu próximo imóvel</p>
+        <h1>Todos os imóveis</h1>
+        <p>Encontre o imóvel certo em São Luís.</p>
+        <p class="catalog-count" id="catalog-count" role="status" aria-live="polite">Carregando imóveis...</p>
+      </header>
+
+      <button class="button button-dark catalog-filter-open" id="catalog-filter-open" type="button" aria-expanded="false" aria-controls="catalog-filters">Filtrar imóveis</button>
+      <form class="catalog-filters" id="catalog-filters">
+        <div class="catalog-filter-header">
+          <h2>Filtrar imóveis</h2>
+          <button class="catalog-filter-close" id="catalog-filter-close" type="button" aria-label="Fechar filtros">Fechar ×</button>
+        </div>
+        <fieldset class="catalog-purpose">
+          <legend>Finalidade</legend>
+          <div class="catalog-choice-row">
+            <label><input type="radio" name="finalidade" value="" checked /><span>Todos</span></label>
+            <label><input type="radio" name="finalidade" value="venda" /><span>Comprar</span></label>
+            <label><input type="radio" name="finalidade" value="aluguel" /><span>Alugar</span></label>
+          </div>
+        </fieldset>
+        <div class="catalog-filter-fields">
+          <label>Tipo
+            <select name="tipo">
+              <option value="">Todos os tipos</option>
+              <option value="casa">Casa</option>
+              <option value="apartamento">Apartamento</option>
+              <option value="terreno">Terreno</option>
+              <option value="sala comercial">Sala comercial</option>
+              <option value="cobertura">Cobertura</option>
+            </select>
+          </label>
+          <label>Bairro
+            <select name="bairro" id="catalog-neighborhood"><option value="">Todos os bairros</option></select>
+          </label>
+          <label>Preço mínimo
+            <input name="precoMin" type="number" min="0" inputmode="numeric" placeholder="R$ de" />
+          </label>
+          <label>Preço máximo
+            <input name="precoMax" type="number" min="0" inputmode="numeric" placeholder="R$ até" />
+          </label>
+          <fieldset>
+            <legend>Quartos</legend>
+            <div class="catalog-choice-row catalog-number-choices">
+              <label><input type="radio" name="quartos" value="" checked /><span>Qualquer</span></label>
+              <label><input type="radio" name="quartos" value="1" /><span>1+</span></label>
+              <label><input type="radio" name="quartos" value="2" /><span>2+</span></label>
+              <label><input type="radio" name="quartos" value="3" /><span>3+</span></label>
+              <label><input type="radio" name="quartos" value="4" /><span>4+</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Vagas</legend>
+            <div class="catalog-choice-row catalog-number-choices">
+              <label><input type="radio" name="vagas" value="" checked /><span>Qualquer</span></label>
+              <label><input type="radio" name="vagas" value="1" /><span>1+</span></label>
+              <label><input type="radio" name="vagas" value="2" /><span>2+</span></label>
+              <label><input type="radio" name="vagas" value="3" /><span>3+</span></label>
+            </div>
+          </fieldset>
+          <label class="catalog-search">Buscar por bairro ou nome do imóvel
+            <input name="busca" type="search" placeholder="Digite o bairro ou nome" />
+          </label>
+          <label>Ordenar por
+            <select name="ordem">
+              <option value="recentes">Mais recentes</option>
+              <option value="menor-preco">Menor preço</option>
+              <option value="maior-preco">Maior preço</option>
+              <option value="maior-area">Maior área</option>
+            </select>
+          </label>
+        </div>
+        <div class="catalog-filter-actions">
+          <button class="button button-outline" id="catalog-clear" type="reset">Limpar filtros</button>
+          <button class="button button-dark catalog-filter-apply" id="catalog-filter-apply" type="button">Ver imóveis</button>
+        </div>
+      </form>
+
+      <div class="catalog-active-filters" id="catalog-active-filters" aria-label="Filtros aplicados"></div>
+      <div class="property-track catalog-property-track" id="property-track" role="region" aria-label="Lista de imóveis" aria-live="polite" aria-busy="true"></div>
+      <p class="catalog-status" id="catalog-status" role="status" aria-live="polite"></p>
+      <button class="button button-dark catalog-load-more" id="catalog-load-more" type="button" hidden>Carregar mais imóveis</button>
+
+      <aside class="catalog-help">
+        <div><h2>Não encontrou o que procura?</h2><p>O Bira ajuda você a achar.</p></div>
+        <a class="button button-light whatsapp-link" href="https://wa.me/559888659130" target="_blank" rel="noopener noreferrer" data-analytics-position="catalog" data-message="Olá, Bira! Não encontrei o imóvel que procuro e gostaria de ajuda.">Falar no WhatsApp <span aria-hidden="true">↗</span></a>
+      </aside>
+    </main>
+    <footer class="site-footer catalog-footer">
+      <div class="footer-main page-width">
+        <div class="footer-identity"><a class="wordmark footer-wordmark" href="/"><span class="wordmark-copy"><span class="wordmark-name">Bira Lopes</span><span class="wordmark-role">Consultor Imobiliário</span></span></a><p class="footer-regulatory">CRECI 6103</p><p class="footer-location">São Luís · Maranhão</p><p class="footer-description">Consultoria imobiliária com atendimento personalizado em São Luís.</p></div>
+        <div class="footer-contacts"><p class="footer-label">Contato</p><a class="footer-detail whatsapp-link" href="https://wa.me/559888659130" data-analytics-position="footer" data-message="Olá, Bira! Vim pelo seu site e gostaria de conversar."><span>WhatsApp e telefone</span><strong>+55 (98) 8865-9130</strong></a></div>
+        <nav class="footer-nav" aria-label="Navegação do rodapé"><p class="footer-label">Explore</p><a href="/">Início</a><a href="/imoveis">Imóveis</a><a href="/#bairros">Bairros</a><a href="/#sobre">Sobre</a><a href="/#contato">Contato</a></nav>
+        <div class="footer-socials"><p class="footer-label">Redes sociais</p><a class="footer-social" href="https://www.instagram.com/biralopesimoveis/" target="_blank" rel="noopener noreferrer">Instagram <strong>@biralopesimoveis</strong></a></div>
+      </div>
+      <div class="footer-bottom page-width"><span>© <time id="footer-year" datetime="2026">2026</time> Bira Lopes · CRECI 6103</span><a href="#topo">Voltar ao topo ↑</a></div>
+    </footer>
+  </body>
+</html>
