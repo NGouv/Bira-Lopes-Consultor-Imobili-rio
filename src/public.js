@@ -21,6 +21,10 @@ import {
   getInstagramReelEmbedUrl,
   getYouTubeEmbedUrl,
 } from "./services/validation.js";
+import {
+  loadFavoritePropertyIds,
+  persistFavoritePropertyIds as saveFavoritePropertyIds,
+} from "./services/favoriteProperties.js";
 import consultantLogoUrl from "../assets/logo-trans-64.webp";
 
 const WHATSAPP_PHONE = "559888659130";
@@ -38,6 +42,11 @@ let allCatalogProperties = [];
 let visibleCatalogCount = PAGE_SIZE;
 let turnstileWidgetId = null;
 let turnstileToken = "";
+const favoritePropertyIds = loadFavoritePropertyIds();
+
+function persistFavoritePropertyIds() {
+  saveFavoritePropertyIds(favoritePropertyIds);
+}
 
 function node(tag, className, value) {
   const element = document.createElement(tag);

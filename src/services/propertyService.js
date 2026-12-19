@@ -107,10 +107,9 @@ export async function getPublishedProperties({ page = 1, pageSize = PAGE_SIZE_DE
   };
 }
 
-export async function getPublishedPropertyBySlug(slug) {
+export async function getPublishedPropertyBySlug(slug, { client = getPublicSupabaseClient() } = {}) {
   validatePropertySlug(slug);
 
-  const client = getPublicSupabaseClient();
   const query = (columns, withImages = true) => {
     let request = client
       .from("empreendimentos")
