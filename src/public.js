@@ -1056,7 +1056,12 @@ async function showPropertyDetail() {
       .filter((image) => image.url);
     activeProperty.gallery = galleryImages;
     if (activeProperty.video_file_path) {
-      activeProperty.video_file_url = await createPublicVideoSignedUrl(activeProperty.video_file_path);
+      try {
+        activeProperty.video_file_url = await createPublicVideoSignedUrl(activeProperty.video_file_path);
+      } catch (error) {
+        console.warn("N\u00e3o foi poss\u00edvel carregar o v\u00eddeo deste im\u00f3vel.", error);
+        activeProperty.video_file_url = null;
+      }
     }
 
     renderPropertyDetail();

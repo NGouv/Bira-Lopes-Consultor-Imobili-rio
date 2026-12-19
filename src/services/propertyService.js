@@ -3,7 +3,7 @@ import { validatePropertySlug } from "./validation.js";
 
 const PAGE_SIZE_DEFAULT = 9;
 const PAGE_SIZE_MAX = 24;
-const PROPERTY_COLUMNS = [
+const PROPERTY_BASE_COLUMNS = [
   "id",
   "titulo",
   "slug",
@@ -22,10 +22,27 @@ const PROPERTY_COLUMNS = [
   "descricao_seo",
   "video_url",
   "video_ativo",
-  "reel_url",
-  "video_file_path",
   "created_at",
 ].join(",");
+
+const PROPERTY_OPTIONAL_MEDIA_COLUMNS = ["reel_url", "video_file_path"];
+const PROPERTY_COLUMNS = [PROPERTY_BASE_COLUMNS, ...PROPERTY_OPTIONAL_MEDIA_COLUMNS].join(",");
+
+function isMissingOptionalMediaColumn(error) {
+  const message = `${error?.message ?? ""} ${error?.details ?? ""}`;
+  return ["42703", "PGRST204"].includes(error?.code) &&
+    PROPERTY_OPTIONAL_MEDIA_COLUMNS.some((column) => message.includes(column));
+}
+
+async function selectProperties(query) {
+  const result = await query(PROPERTY_COLUMNS);
+  if (!result.error) return result;
+  if (!isMissingOptionalMediaColumn(result.error)) throw result.error;
+  console.warn("Optional property media columns are missing; retrying without them.", result.error);
+  const fallback = await query(PROPERTY_BASE_COLUMNS);
+  if (fallback.error) throw fallback.error;
+  return fallback;
+}
 
 export async function getPublishedProperties({ page = 1, pageSize = PAGE_SIZE_DEFAULT } = {}) {
   if (!Number.isSafeInteger(page) || page < 1) {
@@ -41,16 +58,15 @@ export async function getPublishedProperties({ page = 1, pageSize = PAGE_SIZE_DE
 
   const client = getPublicSupabaseClient();
   const from = (page - 1) * pageSize;
-  const { data, error, count } = await client
+  const query = (columns) => client
     .from("empreendimentos")
-    .select(PROPERTY_COLUMNS, { count: "exact" })
+    .select(columns, { count: "exact" })
     .eq("status", "publicado")
     .order("destaque", { ascending: false })
     .order("created_at", { ascending: false })
     .order("id", { ascending: true })
     .range(from, from + pageSize - 1);
-
-  if (error) throw error;
+  const { data, count } = await selectProperties(query);
 
   if (data.length === 0) {
     return { data: [], count: count ?? 0, page, pageSize };
@@ -63,10 +79,12 @@ export async function getPublishedProperties({ page = 1, pageSize = PAGE_SIZE_DE
     .in("empreendimento_id", propertyIds)
     .order("ordem", { ascending: true });
 
-  if (imagesError) throw imagesError;
+  if (imagesError) {
+    console.warn("Could not load property images; continuing with property cards.", imagesError);
+  }
 
   const imagesByProperty = new Map();
-  for (const image of images) {
+  for (const image of images ?? []) {
     const propertyImages = imagesByProperty.get(image.empreendimento_id) ?? [];
     propertyImages.push(image);
     imagesByProperty.set(image.empreendimento_id, propertyImages);
@@ -92,17 +110,34 @@ export async function getPublishedProperties({ page = 1, pageSize = PAGE_SIZE_DE
 export async function getPublishedPropertyBySlug(slug) {
   validatePropertySlug(slug);
 
-  const { data, error } = await getPublicSupabaseClient()
-    .from("empreendimentos")
-    .select(`${PROPERTY_COLUMNS},empreendimento_imagens(id,storage_path,ordem,is_cover)`)
-    .eq("slug", slug)
-    .eq("status", "publicado")
-    .order("ordem", {
-      ascending: true,
-      referencedTable: "empreendimento_imagens",
-    })
-    .maybeSingle();
-
-  if (error) throw error;
-  return data;
+  const client = getPublicSupabaseClient();
+  const query = (columns, withImages = true) => {
+    let request = client
+      .from("empreendimentos")
+      .select(withImages
+        ? `${columns},empreendimento_imagens(id,storage_path,ordem,is_cover)`
+        : columns)
+      .eq("slug", slug)
+      .eq("status", "publicado");
+    if (withImages) {
+      request = request.order("ordem", {
+        ascending: true,
+        referencedTable: "empreendimento_imagens",
+      });
+    }
+    return request.maybeSingle();
+  };
+  try {
+    const { data } = await selectProperties((columns) => query(columns));
+    return data;
+  } catch (error) {
+    const message = `${error?.message ?? ""} ${error?.details ?? ""}`;
+    if (!message.includes("empreendimento_imagens") ||
+      !["PGRST200", "PGRST201", "PGRST205"].includes(error?.code)) {
+      throw error;
+    }
+    console.warn("Property image relation is unavailable; loading property details without its gallery.", error);
+    const { data } = await selectProperties((columns) => query(columns, false));
+    return data ? { ...data, empreendimento_imagens: [] } : data;
+  }
 }

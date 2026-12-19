@@ -8,7 +8,13 @@ const BUCKET = "empreendimento-imagens";
 const VIDEO_BUCKET = "empreendimento-videos";
 const SIGNED_URL_TTL_SECONDS = 300;
 
-async function createImageSignedUrls(client, paths) {
+export function successfulSignedImageUrls(data) {
+  return (data ?? [])
+    .filter((item) => item.path && item.signedUrl && !item.error)
+    .map(({ path, signedUrl }) => ({ path, signedUrl }));
+}
+
+export async function createImageSignedUrls(client, paths, { allowPartial = false } = {}) {
   if (!Array.isArray(paths) || paths.some((path) => typeof path !== "string")) {
     throw new TypeError("Os caminhos das imagens são inválidos.");
   }
@@ -18,16 +24,22 @@ async function createImageSignedUrls(client, paths) {
     .storage.from(BUCKET)
     .createSignedUrls(paths, SIGNED_URL_TTL_SECONDS);
 
-  if (error) throw error;
-  if (data.some((item) => item.error || !item.signedUrl)) {
+  if (error) {
+    if (!allowPartial) throw error;
+    console.warn("Could not generate signed URLs for public property images.", error);
+    return [];
+  }
+  const failed = data.filter((item) => item.error || !item.signedUrl);
+  if (failed.length && !allowPartial) {
     throw new Error("Não foi possível gerar os links temporários das imagens.");
   }
 
-  return data.map(({ path, signedUrl }) => ({ path, signedUrl }));
+  if (failed.length) console.warn(`${failed.length} public image URL(s) could not be signed.`);
+  return successfulSignedImageUrls(data);
 }
 
 export function createPublicImageSignedUrls(paths) {
-  return createImageSignedUrls(getPublicSupabaseClient(), paths);
+  return createImageSignedUrls(getPublicSupabaseClient(), paths, { allowPartial: true });
 }
 
 export function createAdminImageSignedUrls(paths) {
