@@ -12,6 +12,7 @@ import { submitLead } from "./services/leadService.js";
 import {
   catalogSlug,
   filterPublishedProperties,
+  getHomepageProperties,
   isExcludedTestProperty,
 } from "./services/propertyFilters.js";
 import { montarGaleria } from "./galeria-mosaico.js";
@@ -414,10 +415,7 @@ async function loadFeaturedProperties() {
   setCatalogStatus("Carregando empreendimentos...", "loading");
 
   try {
-    const result = await getPublishedProperties({ page: 1, pageSize: 24 });
-    const featured = result.data
-      .filter((property) => property.destaque && !isExcludedTestProperty(property))
-      .slice(0, 6);
+    const featured = await getHomepageProperties(getPublishedProperties);
     propertyTrack.dataset.cardCount = String(featured.length);
 
     const covers = featured
@@ -439,7 +437,7 @@ async function loadFeaturedProperties() {
       );
     }
     propertyTrack.dataset.state = "loaded";
-    setCatalogStatus(featured.length ? "" : "No momento, não há imóveis em destaque.");
+    setCatalogStatus(featured.length ? "" : "No momento, não há imóveis disponíveis para exibir.");
   } catch (error) {
     console.error("Falha ao carregar o catálogo:", error);
     propertyTrack.replaceChildren();

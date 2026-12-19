@@ -13,6 +13,17 @@ export function isExcludedTestProperty(property) {
     property.bairro?.trim().toLocaleLowerCase("pt-BR") === "teste";
 }
 
+export function selectHomepageProperties(properties) {
+  const eligible = properties.filter((property) => !isExcludedTestProperty(property));
+  const featured = eligible.filter((property) => property.destaque === true);
+  return (featured.length ? featured : eligible).slice(0, 6);
+}
+
+export async function getHomepageProperties(fetchPublishedProperties) {
+  const result = await fetchPublishedProperties({ page: 1, pageSize: 24 });
+  return selectHomepageProperties(result.data);
+}
+
 function numericValue(value) {
   if (value == null || value === "") return null;
   const number = Number(value);

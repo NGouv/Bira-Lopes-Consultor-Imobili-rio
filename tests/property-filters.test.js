@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   catalogSlug,
   filterPublishedProperties,
+  getHomepageProperties,
   isExcludedTestProperty,
+  selectHomepageProperties,
 } from "../src/services/propertyFilters.js";
 
 const properties = [
@@ -66,4 +68,46 @@ test("sorts by price while keeping properties with no price last", () => {
     { ordem: "menor-preco" },
   );
   assert.deepEqual(result.map((property) => property.id), ["1", "2", "4", "5"]);
+});
+
+test("homepage prefers highlighted published results and keeps the six-card limit", () => {
+  const properties = Array.from({ length: 8 }, (_, index) => ({
+    id: String(index + 1),
+    titulo: `Imóvel ${index + 1}`,
+    destaque: index < 7,
+  }));
+  properties.push({ id: "test", titulo: "Teste", bairro: "Teste", destaque: true });
+
+  assert.deepEqual(
+    selectHomepageProperties(properties).map((property) => property.id),
+    ["1", "2", "3", "4", "5", "6"],
+  );
+});
+
+test("homepage falls back to eligible published results when none are highlighted", () => {
+  const properties = [
+    { id: "1", titulo: "Apartamento", destaque: false },
+    { id: "2", titulo: "Casa", destaque: false },
+    { id: "test", titulo: "Teste", bairro: "Teste", destaque: false },
+  ];
+
+  assert.deepEqual(
+    selectHomepageProperties(properties).map((property) => property.id),
+    ["1", "2"],
+  );
+});
+
+test("homepage has no cards when there are no eligible published properties", () => {
+  assert.deepEqual(selectHomepageProperties([]), []);
+  assert.deepEqual(selectHomepageProperties([
+    { id: "test", titulo: "Teste", bairro: "Teste", destaque: false },
+  ]), []);
+});
+
+test("homepage query failures remain errors instead of becoming an empty result", async () => {
+  const queryError = Object.assign(new Error("permission denied"), { code: "42501" });
+  await assert.rejects(
+    getHomepageProperties(async () => { throw queryError; }),
+    (error) => error === queryError,
+  );
 });
